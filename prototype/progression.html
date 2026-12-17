@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黑白竞技场 · 成长模拟器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f1e9;color:#19372f;font:15px/1.65 system-ui,sans-serif}main{max-width:990px;margin:auto;padding:24px 16px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:18px;margin-bottom:10px}small,.dim{color:#5b7068;font-size:13px}.hero{background:#143c33;color:#fff;padding:22px;border-radius:20px;margin:18px 0;display:grid;grid-template-columns:2fr 1fr 1fr;gap:18px}.hero b{display:block;font-size:26px}.hero small{color:#d8e1d7}.hero progress{width:100%;accent-color:#e7bf79}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}section{background:#fffefa;border:1px solid #e2dfd3;border-radius:17px;padding:18px;margin-bottom:14px}button,select{font:inherit;border:1px solid #c7d4cd;background:#fffefa;color:inherit;border-radius:10px;padding:9px 13px;cursor:pointer}button:hover{border-color:#93753b}button:disabled{opacity:.48;cursor:default}.green{color:white;background:#17654e;border-color:#17654e}.gold{background:#f5e6c6;border-color:#e7d3a9}select{margin:5px 0;width:100%}label{flex:1}#events{max-height:240px;overflow:auto}.entry{padding:9px 0;border-top:1px solid #eae7dd}.tag{display:inline-block;padding:4px 10px;margin:3px;border-radius:16px;background:#f3e9ce;color:#70501a}.row{padding:6px 0}#tip{margin:12px 0;color:#17654e;font-weight:600}#mission{background:#edf3ee;border-radius:10px;padding:10px}#stars{color:#986208}footer{font-size:13px;color:#61756d}@media(max-width:680px){.grid{display:block}.hero{padding:16px;gap:9px}.hero b{font-size:21px}button{padding:9px}.hero small{font-size:12px}}
+</style>
+<main>
+<header><div><small>GO ARENA　/　成长规则试玩</small><h1>黑白竞技场</h1></div><button id="reset">重置试玩</button></header>
+<div id="summary" class="hero" aria-live="polite"></div>
+<div class="grid">
+<div>
+<section>
+<div class="line"><h2>模拟一场 AI 挑战</h2><small id="day"></small></div>
+<label>挑战对手<select id="bot"><option>小竹 · 入门 AI</option><option>疾风 · 快攻 AI</option><option>墨石 · 稳健 AI</option></select></label>
+<div class="line"><label>我答对的题数<select id="me"></select></label><label>AI 答对的题数<select id="ai"></select></label></div>
+<div id="tip"></div>
+<div class="line"><button class="green" id="match">模拟完赛</button><button id="review">复盘 1 题</button><button id="next">进入次日</button></div>
+<p class="dim" style="margin:12px 0">每场按有效完赛计算。首日示例会从头演示 3∶4 落败、复盘和 5∶4 首胜。</p>
+<div class="line"><button class="gold" id="demo">演示首日</button><button id="week">演示首周</button><button id="month">演示 30 天</button></div>
+</section>
+<section><h2>结算明细</h2><div id="events"></div></section>
+</div>
+<div>
+<section><h2>任务进度</h2><div id="mission"></div><div id="tasks"></div></section>
+<section><h2>棋士图鉴</h2><div id="stars"></div><h2 style="margin-top:14px">荣誉展柜</h2><div id="badges"></div></section>
+<section><h2>金币商店</h2><div id="shop"></div></section>
+</div>
+</div>
+<footer>本地设计模拟 · 刷新后重置 · 不连接账号或线上数据库。演示从周一开始，每天最多完成一章。<a href="../docs/PROGRESSION.md">查看完整规则</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const bots=['小竹','疾风','墨石'], goods=[['竹叶头像框',100],['青瓷棋子',500],['夜雨棋盘',1200]];
+const goals=['完成首局','挑战过两位不同 AI','完成一局并复盘','挑战过三位不同 AI','今天完成两局','复盘后再完成一局','完成毕业战'];
+let s;
+function dayState(){return {n:0,review:false,after:false,chapterDone:false}}
+function reset(){
+ s={day:1,d:dayState(),xp:0,gold:0,played:new Set(),stars:[0,0,0],week:0,ch:0,honor:new Set(),owned:new Set(),log:[]};
+ $('bot').selectedIndex=0;$('me').value=3;$('ai').value=4;
+}
+function level(){
+ let l=1,x=s.xp;
+ while(x>=100+20*(l-1)){x-=100+20*(l-1);l++}
+ return [l,x,100+20*(l-1)]
+}
+function total(){return s.stars.reduce((a,b)=>a+b,0)}
+function active(){return (s.d.n?30:0)+(s.d.review?30:0)+(s.d.n>=2?40:0)}
+function record(title,lines){s.log.unshift('<div class="entry"><b>第 '+s.day+' 天 · '+title+'</b><div class="dim">'+lines.join('<br>')+'</div></div>')}
+function act(kind,who=0,m=0,a=0){
+ let d=s.d,prev=active(),lines=[],title;
+ function give(label,x,g){s.xp+=x;s.gold+=g;lines.push(label+'　+'+x+' XP　+'+g+' 金币')}
+ function honor(name){if(!s.honor.has(name)){s.honor.add(name);lines.push('解锁 · '+name)}}
+ if(kind==='review'){
+  if(d.review||!s.played.size)return;
+  d.review=true;title='复盘完成';give('每日复盘',20,10);honor('细看一手')
+ }else{
+  d.n++;s.played.add(who);if(d.review)d.after=true;
+  const win=m>a,stars=win?(m===10?3:m>=8?2:1):0;
+  title=bots[who]+'　'+m+'∶'+a+'　'+(win?'胜':m===a?'平':'负');
+  if(d.n<=10)give('对局',20+2*m+(win?10:0),10+(win?5:0));else lines.push('今日对局奖励已满');
+  if(d.n===1){s.week++;give('每日首局',20,10);if(s.week===4)give('本周四天完赛',100,100)}
+  if(d.n===2)give('每日两局',20,10);
+  if(stars>s.stars[who]){lines.push('新增 '+(stars-s.stars[who])+' 星');s.stars[who]=stars}
+  honor('初登棋场');if(win)honor('首胜');if(total()>=3)honor('摘星者头像框');if(stars===3)honor('完美一局');
+  if(s.played.size===3)honor('棋逢三友');if(total()===9)honor('竹林征服者')
+ }
+ if(prev<100&&active()===100)give('满活跃',40,30);
+ if(!d.chapterDone&&d.n&&[true,s.played.size>=2,d.review,s.played.size>=3,d.n>=2,d.after,true][s.ch]){
+  d.chapterDone=true;s.ch++;give('新手第 '+s.ch+' 章',50,30);if(s.ch===7)honor('初代棋士')
+ }
+ record(title,lines)
+}
+function next(){s.day++;s.d=dayState();if(s.day%7===1)s.week=0}
+function demo(days){
+ reset();for(let i=0;i<days;i++){if(i)next();act('match',i%3,3,4);act('review');act('match',i%3,5,4)}
+}
+function buy(i){let [name,cost]=goods[i];if(s.owned.has(i)||s.gold<cost)return;s.gold-=cost;s.owned.add(i);record(name,['消费 '+cost+' 金币'])}
+function render(){
+ const [l,x,need]=level(),d=s.d;
+ $('summary').innerHTML='<div><b>Lv.'+l+'</b><progress max="'+need+'" value="'+x+'"></progress><br><small>'+x+' / '+need+' XP · 累计 '+s.xp+'</small></div><div><small>金币余额</small><b>'+s.gold+'</b></div><div><small>最佳星数</small><b>'+total()+' / 9</b></div>';
+ $('day').textContent='第 '+s.day+' 天 · 周'+'一二三四五六日'[(s.day-1)%7];
+ $('review').disabled=d.review||!s.played.size;
+ $('tip').textContent='今日还有 '+Math.max(0,10-d.n)+' 场基础奖励';
+ $('mission').textContent=s.ch===7?'七章完成 · 初代棋士':d.chapterDone?'今日章节已完成 · 明日目标为'+goals[s.ch]:'第 '+(s.ch+1)+' 章 · '+goals[s.ch]+'（当日需完赛）';
+ $('tasks').innerHTML=[['每日首局',d.n>=1],['复盘一题',d.review],['完成两局',d.n>=2],['活跃度 '+active()+' / 100',active()===100],['每周完赛 '+Math.min(4,s.week)+' / 4 天',s.week>=4]].map(([k,b])=>'<div class="line row">'+k+'<span>'+(b?'✓ 已到账':'进行中')+'</span></div>').join('');
+ $('stars').innerHTML=bots.map((b,i)=>'<div class="line">'+b+' · AI <span>'+'★'.repeat(s.stars[i])+'☆'.repeat(3-s.stars[i])+'</span></div>').join('');
+ $('badges').innerHTML=[...s.honor].map(b=>'<span class="tag">'+b+'</span>').join(' ')||'完成首局即可获得第一枚徽章';
+ $('events').innerHTML=s.log.slice(0,24).join('')||'等待第一场挑战';$('events').scrollTop=0;
+ $('shop').innerHTML=goods.map(([name,cost],i)=>'<div class="line row">'+name+'<button data-i="'+i+'" '+(s.owned.has(i)||s.gold<cost?'disabled':'')+'>'+(s.owned.has(i)?'已拥有':cost+' 金币')+'</button></div>').join('');
+}
+for(const id of ['me','ai'])for(let i=0;i<=10;i++)$(id).add(new Option(i,i));
+for(const [id,fn] of Object.entries({reset,match:()=>act('match',$('bot').selectedIndex,+$('me').value,+$('ai').value),review:()=>act('review'),next,demo:()=>demo(1),week:()=>demo(7),month:()=>demo(30)}))$(id).onclick=()=>{fn();render()};
+$('shop').onclick=e=>{if(e.target.dataset.i!==undefined){buy(+e.target.dataset.i);render()}};
+reset();render();
+</script></html>

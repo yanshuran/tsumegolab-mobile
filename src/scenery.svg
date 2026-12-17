@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400">
+<defs>
+<linearGradient id="sky" x2="1" y2="1"><stop stop-color="#07342e"/><stop offset="1" stop-color="#618876"/></linearGradient>
+<linearGradient id="veil"><stop stop-color="#0b3a31"/><stop offset="1" stop-color="#123b31" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#f5d388" stop-opacity=".45"/><stop offset="1" stop-color="#e6dcad" stop-opacity="0"/></radialGradient>
+<path id="pine" d="M0 0l3-62 2 62M-25-33l13-7-6-1 15-10-8-1 13-19 10 14-4 2 12 9-8 1 15 13-10-1 19 10-17-1 11 9-51-4 5-5-17-4z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h760v400H0z"/><circle cx="563" cy="133" r="202" fill="url(#glow)"/>
+<circle cx="563" cy="133" r="81" fill="#f2d59e"/>
+<g fill="none" stroke="#edd49b" opacity=".5"><circle cx="563" cy="133" r="92"/><circle cx="563" cy="133" r="96"/></g>
+<path fill="#91ac95" d="M200 254l117-68 42 17 96-66 45 36 22-4 56 44 143-105 39 14v278H200z"/>
+<path fill="#638a78" d="M260 238l133-58 26 18 48-11 96 63 49-56 56-24 92-55v285H260z"/>
+<path fill="#ced3aa" opacity=".43" d="M257 246q432-31 234-17t213-9l-2 13-119 21z"/>
+<path fill="#37685b" d="M0 190l216-42 245 103 132-20 167-69v238H0z"/>
+<g fill="#123e36"><path d="M0 306l239-81 144 50 71 28 92-23 83-58 56-9 75-48v235H0z"/>
+<use href="#pine" transform="translate(706 220) scale(1.42)"/><use href="#pine" transform="translate(739 212) scale(2)"/><use href="#pine" transform="translate(676 230) scale(.9)"/>
+<path d="M612 242v-57h54v48zm-18-44q31-7 45-25 12 16 45 23l-7 6h-76zm7-24q25-6 38-22 12 15 38 21l-6 6h-64zm6-24q24-4 32-22 11 18 32 22l-5 5h-55zm10-1h44v37h-44zm21-45h2l1 37h-5z"/></g>
+<path stroke="#f4c981" stroke-width="7" stroke-dasharray="4 6" d="M622 164h36m-36 24h36m-40 26h44"/>
+<path d="M389 100q11-4 20 5 5-10 19-11m-4-14q9 0 14 5 6-8 14-9" fill="none" stroke="#113f36" stroke-width="3"/>
+<g fill="#092f2a"><path d="M0 320l183-43 129 38 75 15 149-13 115-50 109-5v138H0z"/><use href="#pine" transform="translate(741 313) scale(1.55)"/><use href="#pine" transform="translate(680 308) scale(1.2)"/><use href="#pine" transform="translate(615 323)"/></g>
+<path fill="url(#veil)" d="M0 0h760v400H0z"/>
+</svg>

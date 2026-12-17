@@ -1,0 +1,8 @@
+name = "go-arena-api"
+main = "worker/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = false
+[[d1_databases]]
+binding = "DB"
+database_name = "arena-local"
+database_id = "00000000-0000-4000-8000-000000000001"

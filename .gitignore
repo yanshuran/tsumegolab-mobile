@@ -32,3 +32,10 @@ DerivedData/
 .idea/
 .DS_Store
 Thumbs.db
+
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
+*.log
+*.sqlite-*
