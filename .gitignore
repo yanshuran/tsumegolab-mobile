@@ -1,0 +1,34 @@
+# Credentials and signing
+token.txt
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+key.properties
+local.properties
+service-account*.json
+
+# Local puzzle data
+/data/
+/backups/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Build and editor output
+build/
+.gradle/
+DerivedData/
+*.xcuserstate
+*.apk
+*.aab
+*.ipa
+.idea/
+.DS_Store
+Thumbs.db
