@@ -13,7 +13,23 @@ export const bots =
       r: Math.round((i * 21) / 59),
       style: i % 3,
     }));
-export const goods = [100, 500, 1200];
+export type GearKind = "frame" | "stone" | "board";
+export const gearInfo: ReadonlyArray<{ kind: GearKind; key: string }> = [
+  { kind: "frame", key: "bamboo" },
+  { kind: "stone", key: "celadon" },
+  { kind: "board", key: "nightrain" },
+  { kind: "frame", key: "frost" },
+  { kind: "frame", key: "sunset" },
+  { kind: "frame", key: "dragon" },
+  { kind: "frame", key: "starlight" },
+  { kind: "stone", key: "obsidian" },
+  { kind: "stone", key: "amber" },
+  { kind: "stone", key: "ivory" },
+  { kind: "board", key: "sandal" },
+  { kind: "board", key: "maple" },
+  { kind: "board", key: "galaxy" },
+];
+export const goods = [100, 500, 1200, 250, 400, 650, 900, 700, 850, 1000, 950, 1400, 1600];
 export function level(x: number) {
   let n = 1;
   while (n < 100 && x >= 80 + 20 * n) {
@@ -346,5 +362,7 @@ export function rewardBuy(p: Player, i: number) {
     p.gold -= goods[i];
     p.owned.push(i);
   }
+  const kind = gearInfo[i].kind;
+  p.equipped = p.equipped.filter((n) => gearInfo[n]?.kind !== kind);
   if (!p.equipped.includes(i)) p.equipped.push(i);
 }

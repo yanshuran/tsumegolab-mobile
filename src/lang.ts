@@ -104,6 +104,13 @@ testInfo:"每题计入总时限 30 秒，可自由分配。|每題計入總時�
   hLevel: "账号等级|帳號等級|Account level|アカウントレベル|계정 레벨",
   hRank:
     "实际级别（认证段级位）|實際級別（認證段級位）|Certified Go rank|認定段級位|인증 급수·단위",
+  hGold: "金币|金幣|Coins|コイン|코인",
+  goldMeaning:
+    "金币是游戏内货币，用于购买头像框、棋子、棋盘等外观。外观购买后永久拥有，不影响胜负、棋力或加成。|金幣是遊戲內貨幣，用於購買頭像框、棋子、棋盤等外觀。外觀購買後永久擁有，不影響勝負、棋力或加成。|Coins are the in-game currency for avatar frames, stones and boards. Owned items are permanent and never affect results, ratings or bonuses.|コインはゲーム内通貨で、額縁・碁石・盤などの外観に使います。購入後は永久に保持し、勝敗や棋力、ボーナスには影響しません。|코인은 게임 내 화폐로 아바타 테두리, 바둑돌, 바둑판 등 외형에 사용합니다. 구매 후 영구 보유하며 승패·기력·보너스에 영향이 없습니다.",
+  goldEarn:
+    "每天前 10 局有效 AI 对战：负或平得 10 金币，获胜得 15 金币，校准后按认证段位每级再加成 5%。每日任务：首局 10、首次复盘 10、当日两局 10、活跃满 100 再得 30。每周有 4 天完成有效对战再得 100。首次晋级一次性发放 200～5000 金币。|每天前 10 局有效 AI 對戰：負或平得 10 金幣，獲勝得 15 金幣，校準後依認證段位每級再加成 5%。每日任務：首局 10、首次復盤 10、當日兩局 10、活躍滿 100 再得 30。每週有 4 天完成有效對戰再得 100。首次晉級一次發放 200～5000 金幣。|First 10 valid AI matches each day: 10 coins for a loss or draw, 15 for a win, plus 5% per certified rank after calibration. Daily quests: 10 for the first match, 10 for the first review, 10 for a second match, 30 more at 100 activity. Four active days a week add 100. A first promotion pays 200–5,000 once.|毎日有効なAI戦の最初の10局：負け・引き分け10コイン、勝利15コイン、校正後は認定段級位ごとに+5%。デイリー：初戦10、初復習10、当日2戦目10、活動100でさらに30。週4日の有効対戦で+100。初回昇級は200〜5000コインを一回付与。|매일 유효 AI 대전 첫 10판: 패배·무승부 10코인, 승리 15코인, 보정 후 인증 등급마다 5% 추가. 일일 미션: 첫 판 10, 첫 복기 10, 당일 두 번째 판 10, 활동 100 시 30 추가. 주 4일 유효 대전 시 100 추가. 첫 승급 시 200~5000코인 1회 지급.",
+  goldRules:
+    "第 11 局起不再发金币；定级、自由练习、晋级考试本身、主动退出、纯跳过和教程不发金币；成就里程碑只发徽章。加成只作用于每日前 10 局的对战基础金币（四舍五入），任务和晋级奖励不加成。外观价格：头像框 100、棋子 500、棋盘 1200，重复购买不扣款。|第 11 局起不再發金幣；定級、自由練習、晉級考試本身、主動退出、純跳過和教程不發金幣；成就里程碑只發徽章。加成只作用於每日前 10 局的對戰基礎金幣（四捨五入），任務和晉級獎勵不加成。外觀價格：頭像框 100、棋子 500、棋盤 1200，重複購買不扣款。|No coins from the 11th match onward, placement, practice, the exam itself, quitting, skipping or tutorials. Achievement milestones grant badges only. The bonus applies only to base coins in the first 10 daily matches, rounded; quest and promotion rewards get no bonus. Prices: frame 100, stones 500, board 1,200; repurchases are free.|11局目以降・判定・練習・試験自体・途中退出・スキップ・チュートリアルでは付与されません。成就マイルストーンはバッジのみ。ボーナスは毎日10局までの基本コインにのみ適用（四捨五入）、任務と昇級報酬は対象外。価格：額縁100・碁石500・盤1200、重複購入は課金なし。|11번째 판부터, 배치, 연습, 시험 자체, 중도 포기, 건너뛰기, 튜토리얼에서는 지급되지 않습니다. 업적 마일스톤은 배지만 지급합니다. 보너스는 매일 첫 10판의 기본 코인에만 적용(반올림)되고 미션과 승급 보상은 제외됩니다. 가격: 테두리 100, 바둑돌 500, 바둑판 1200, 중복 구매 시 차감 없음.",
   hMeaning: "表示什么|表示什麼|What it means|意味|의미",
   hEarn: "如何增加|如何增加|How to earn it|増やし方|획득 방법",
   hRules: "计分规则|計分規則|Scoring rules|集計ルール|산정 규칙",
@@ -231,6 +238,25 @@ testInfo:"每题计入总时限 30 秒，可自由分配。|每題計入總時�
   ach: "荣誉展柜|榮譽展櫃|Achievements|勲章|업적",
   shop: "金币商店|金幣商店|Coin shop|ショップ|상점",
   owned: "已装备|已裝備|Equipped|装備中|장착 중",
+  shopHint:
+    "用金币兑换外观，购买后永久拥有并自动装备；重复购买不扣款，外观不影响棋力与胜负。|用金幣兌換外觀，購買後永久擁有並自動裝備；重複購買不扣款，外觀不影響棋力與勝負。|Spend coins on cosmetics. Owned items are permanent and auto-equipped; repurchases are free. Cosmetics never affect rating or results.|コインで外観を購入。購入後は永久に保持・自動装備され、再購入は無料。棋力や勝敗には影響しません。|코인으로 외형을 구매합니다. 구매 후 영구 보유·자동 장착되며 중복 구매는 무료입니다. 외형은 기력과 승패에 영향을 주지 않습니다.",
+  achHint:
+    "这里只展示你已解锁的荣誉徽章，完成对应挑战即可点亮新徽章。|這裡只展示你已解鎖的榮譽徽章，完成對應挑戰即可點亮新徽章。|Only the honors you have unlocked are shown here. Complete challenges to light up new medals.|解除済みの勲章だけを表示します。条件を達成して新しい勲章を獲得しましょう。|해금한 훈장만 표시됩니다. 조건을 달성해 새 훈장을 획득하세요.",
+  noHonor:
+    "尚未解锁荣誉徽章，完成第一场有效 AI 对战后点亮第一枚。|尚未解鎖榮譽徽章，完成第一場有效 AI 對戰後點亮第一枚。|No medals yet. Finish your first valid AI match to earn one.|まだ勲章がありません。最初の有効なAI戦を完了して獲得しましょう。|아직 훈장이 없습니다. 첫 유효 AI 대전을 완료해 획득하세요.",
+  honorGuide: "全部荣誉与解锁条件|全部榮譽與解鎖條件|All honors & requirements|全勲章と解除条件|모든 훈장과 해금 조건",
+  condDebut: "首次完成有效 AI 对战|首次完成有效 AI 對戰|Finish a valid AI match|有効なAI戦を初めて完了|유효 AI 대전을 처음 완료",
+  condReview: "首次完成一次有效复盘|首次完成一次有效復盤|Complete your first valid review|有効な復習を初めて完了|유효 복기를 처음 완료",
+  condVictory: "首次在 AI 对战中获胜|首次在 AI 對戰中獲勝|Win an AI match|AI戦で初めて勝利|AI 대전에서 처음 승리",
+  condCollector: "累计获得 3 颗挑战星|累計獲得 3 顆挑戰星|Earn 3 challenge stars in total|挑戦の星を累計3つ獲得|도전 별 누적 3개 획득",
+  condPerfect: "单场 10 题全对并战胜 AI|單場 10 題全對並戰勝 AI|Win a match with 10 of 10 correct|10問全問正解で勝利|10문제 모두 정답으로 승리",
+  condFriends: "挑战过 3 位不同的 AI 棋士|挑戰過 3 位不同的 AI 棋士|Challenge 3 different AI rivals|3人の異なるAI棋士に挑戦|서로 다른 AI 기사 3명에게 도전",
+  condGraduate: "完成新手七章|完成新手七章|Complete all 7 newbie chapters|初心者7章を完了|초보자 7장 완료",
+  condGrove: "首批 3 位 AI 棋士全部达到三星|首批 3 位 AI 棋士全部達到三星|Reach 3 stars with the first 3 rivals|最初の3人のAIをすべて3つ星に|처음 3명 AI 모두 3별 달성",
+  condHonor:
+    "首次晋级到该段位解锁专属头像框与称号，可在头像装扮中佩戴|首次晉級到該段位解鎖專屬頭像框與稱號，可在頭像裝扮中佩戴|Unlocked on first promotion to this dan; wear its frame and title from Avatar|その段位に初めて昇段すると専用額縁と称号を解除。アバター設定から装着できます|해당 단에 처음 승급하면 전용 테두리와 칭호 해금. 아바타 설정에서 착용합니다",
+  condRank: "首次晋级到对应级别时颁发|首次晉級到對應級別時頒發|Awarded on first promotion to that rank|その級・段に初めて昇級すると付与|해당 등급에 처음 승급하면 지급",
+  milestoneBadge: "里程碑勋章|里程碑勳章|Milestone medals|マイルストーン勲章|마일스톤 훈장",
   choose:
     "选择测试起点|選擇測試起點|Choose your starting point|開始レベル|시작 레벨 선택",
   testRule:
@@ -270,6 +296,23 @@ testInfo:"每题计入总时限 30 秒，可自由分配。|每題計入總時�
   frame: "竹叶头像框|竹葉頭像框|Bamboo frame|竹の額縁|대나무 테두리",
   jade: "青瓷棋子|青瓷棋子|Celadon stones|青磁の石|청자 바둑돌",
   night: "夜雨棋盘|夜雨棋盤|Night board|夜の盤|밤 바둑판",
+  frost: "霜雪头像框|霜雪頭像框|Frost frame|霜雪の額縁|서리 테두리",
+  sunset: "赤霞头像框|赤霞頭像框|Sunset frame|赤霞の額縁|노을 테두리",
+  dragon: "云龙头像框|雲龍頭像框|Cloud dragon frame|雲龍の額縁|운룡 테두리",
+  starlight: "星辉头像框|星輝頭像框|Starlight frame|星輝の額縁|별빛 테두리",
+  obsidian: "墨玉棋子|墨玉棋子|Ink jade stones|墨玉の石|묵옥 바둑돌",
+  amber: "琥珀棋子|琥珀棋子|Amber stones|琥珀の石|호박 바둑돌",
+  ivory: "象牙棋子|象牙棋子|Ivory stones|象牙の石|상아 바둑돌",
+  sandal: "檀木棋盘|檀木棋盤|Sandalwood board|檀木の盤|자단 바둑판",
+  maple: "秋枫棋盘|秋楓棋盤|Autumn maple board|紅葉の盤|단풍 바둑판",
+  galaxy: "星夜棋盘|星夜棋盤|Starry night board|星夜の盤|별밤 바둑판",
+  equip: "装备|裝備|Equip|装備|장착",
+  showGear: "展开全部可购买外观|展開全部可購買外觀|Show all items for sale|販売中の全外観を表示|판매 중인 모든 외형 펼치기",
+  hideGear: "收起未购买外观|收起未購買外觀|Hide unpurchased items|未購入の外観を折りたたむ|미구매 외형 접기",
+  noOwnedGear: "尚未购买外观，展开后可以查看全部可购买的头像框、棋子和棋盘。|尚未購買外觀，展開後可以查看全部可購買的頭像框、棋子和棋盤。|No cosmetics yet. Expand to see all avatar frames, stones and boards available.|まだ外観を購入していません。展開すると購入可能な額縁・碁石・盤を確認できます。|아직 구매한 외형이 없습니다. 펼치면 구매 가능한 모든 외형을 볼 수 있습니다.",
+  framesGroup: "头像框|頭像框|Avatar frames|額縁|아바타 테두리",
+  stonesGroup: "棋子|棋子|Stones|碁石|바둑돌",
+  boardsGroup: "棋盘|棋盤|Boards|碁盤|바둑판",
   calm: "稳健|穩健|Steady|堅実|안정형",
   fast: "快攻|快攻|Fast|速攻|속공",
   steady: "均衡|均衡|Balanced|均衡|균형",

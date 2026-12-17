@@ -37,6 +37,7 @@ import {
   ranks,
   bots,
   goods,
+  gearInfo,
   level,
   sum,
   ready,
@@ -97,8 +98,8 @@ window.addEventListener("storage", (e) => {
 const token = localStorage.arenaKey || crypto.randomUUID();
 localStorage.arenaKey = token;
 import { Portrait } from "./Portrait";
-function Avatar({ i, portrait,honor=0 }: { i: number; portrait?: string;honor?:number }) {
- const frameClass=honor?"avatar honor honor"+honor:"avatar";
+function Avatar({ i, portrait,honor=0,frame="" }: { i: number; portrait?: string;honor?:number;frame?:string }) {
+ const frameClass=honor?"avatar honor honor"+honor:"avatar"+(frame?" "+frame:"");
   const [failed, fail] = useState("");
   if (portrait && portrait !== failed)
     return (
@@ -179,11 +180,13 @@ function Metrics({
   weekly,
   skill,
   stars,
+  gold,
   t,
 }: {
   weekly: number;
   skill: number;
   stars: number;
+  gold?: number;
   t: (k: string) => string;
 }) {
   return (
@@ -200,6 +203,12 @@ function Metrics({
         <Star size={14} fill="currentColor" />
         {stars}
       </span>
+      {gold !== undefined && (
+        <span className="coin" title={t("hGold")}>
+          <Coins size={14} />
+          {gold}
+        </span>
+      )}
     </span>
   );
 }
@@ -242,7 +251,8 @@ function App() {
     [mine, M] = useState(false),
     [filter, H] = useState(-1),
     [modal, O] = useState(""),
-    [startRank, A] = useState(5);
+    [startRank, A] = useState(5),
+    [shopOpen, setShopOpen] = useState(false);
   const offset = useRef(0),
     pending = useRef(false),
     ref = useRef<State | undefined>(undefined);
@@ -594,6 +604,9 @@ function App() {
   );
   const focus = ready(p);
   const worn=wornHonor(p);
+  const gearT=(key:string)=>t(({bamboo:"frame",celadon:"jade",nightrain:"night"} as Record<string,string>)[key]||key);
+  const frameKey=!worn?gearInfo.find((g,i)=>g.kind==="frame"&&p.equipped.includes(i))?.key:undefined;
+  const frameClass=frameKey?"frame-"+frameKey:"";
   const rewardPreview=(target:number)=>{
     const reward=promotionReward(target);
     return <div className="rewardPreview">
@@ -906,7 +919,7 @@ function App() {
               onClick={() => O("avatar")}
               aria-label={t("avatar")}
             >
-              <Avatar i={p.avatar} portrait={p.portrait} honor={worn}/>
+              <Avatar i={p.avatar} portrait={p.portrait} honor={worn} frame={frameClass}/>
               <small>{t("avatar")}</small>
             </button>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -916,6 +929,7 @@ function App() {
                 weekly={p.weekly}
                 skill={p.rated ? Math.round(p.skill.rating) : 0}
                 stars={total}
+                gold={p.gold}
                 t={t}
               />
             </div>
@@ -1062,45 +1076,136 @@ function App() {
         )}
         <section className="panel">
           <b>
-            {t("ach")} · {p.badges.length}
+            <Award size={18} /> {t("ach")} · {p.badges.length}
           </b>
-          <div className="chips">
-            {bad.map((k) => (
-              <span
-                className={p.badges.includes(k) ? "badge" : "badge disabled"}
-                key={k}
-              >
-                {p.badges.includes(k) ? (
-                  <Award size={15} />
-                ) : (
-                  <Lock size={13} />
-                )}
-                {k.startsWith("rank ")
-                  ? k.slice(5)
-                  : k.includes(" ")
-                    ? t(k.split(" ")[0]) + " " + k.split(" ")[1]
-                    : t(k)}
-              </span>
-            ))}
+          <small className="explain">{t("achHint")}</small>
+          <div className="medals">
+            {bad.filter((k) => p.badges.includes(k)).length ? (
+              bad
+                .filter((k) => p.badges.includes(k))
+                .map((k) => (
+                  <div
+                    className={"medal" + (k.startsWith("rank ") ? " rank" : "")}
+                    key={k}
+                  >
+                    <span className="medalIcon">
+                      <Award size={22} />
+                    </span>
+                    <span className="medalName">
+                      {k.startsWith("rank ")
+                        ? k.slice(5)
+                        : k.includes(" ")
+                          ? t(k.split(" ")[0]) + " " + k.split(" ")[1]
+                          : t(k)}
+                    </span>
+                  </div>
+                ))
+            ) : (
+              <p className="emptyHonor">{t("noHonor")}</p>
+            )}
           </div>
+          <details className="guideBox">
+            <summary>{t("honorGuide")}</summary>
+            <ul className="honorList">
+              {[
+                ["debut", "condDebut"],
+                ["review", "condReview"],
+                ["victory", "condVictory"],
+                ["collector", "condCollector"],
+                ["perfect", "condPerfect"],
+                ["friends", "condFriends"],
+                ["graduate", "condGraduate"],
+                ["grove", "condGrove"],
+              ].map(([name, cond]) => (
+                <li key={name}>
+                  <b>{t(name)}</b>：{t(cond)}
+                  {p.badges.includes(name) ? " ✓" : ""}
+                </li>
+              ))}
+              {honors.map((n) => (
+                <li key={n}>
+                  <b>
+                    {t("honor" + n)} · {label(n)}
+                  </b>
+                  ：{t("condHonor")}
+                  {p.badges.includes("rank " + label(n)) ? " ✓" : ""}
+                </li>
+              ))}
+              <li>
+                <b>{t("rankBadge")}</b>：{t("condRank")}（
+                {ranks
+                  .slice(1)
+                  .map((_, i) => label(i + 1))
+                  .join(" / ")}
+                ）
+              </li>
+              <li>
+                <b>{t("milestoneBadge")}</b>：
+                {Object.entries(milestones)
+                  .map(([k, tiers]) => t(k) + " " + tiers.join("/"))
+                  .join(" · ")}
+              </li>
+            </ul>
+          </details>
         </section>
         <section className="panel">
           <b>
             <ShoppingBag size={18} /> {t("shop")}
           </b>
-          {goods.map((price, i) => (
-            <button
-              key={i}
-              className="row small"
-              disabled={p.owned.includes(i) || price > p.gold || busy}
-              onClick={() => request("buy", { i })}
-            >
-              {t(["frame", "jade", "night"][i])}
-              <span className="grow" />
-              {p.owned.includes(i) ? t("owned") : price}
-              <Coins size={16} />
-            </button>
-          ))}
+          <div className="shopHintBox">
+            <small>{t("shopHint")}</small>
+            <span className="shopBalance">
+              {t("hGold")} <b>{p.gold}</b> <Coins size={15} />
+            </span>
+          </div>
+          <div className={"gearList" + (shopOpen ? "" : " horizontal")}>
+            {gearInfo.map((g, i) => ({ ...g, i })).filter((g) => shopOpen || p.owned.includes(g.i)).map(({ kind, key, i }) => {
+                const price = goods[i], owned = p.owned.includes(i), equipped = p.equipped.includes(i);
+                return (
+                  <button
+                    key={i}
+                    className={"gearCard" + (owned ? " owned" : "") + (equipped ? " equipped" : "")}
+                    disabled={equipped || (!owned && price > p.gold) || busy}
+                    onClick={() => request("buy", { i })}
+                  >
+                    <span className="gearArt">
+                      {kind === "frame" ? (
+                        <span className="gearPreview frameBox">
+                          <Avatar i={p.avatar} portrait={p.portrait} honor={0} frame={"frame-" + key} />
+                        </span>
+                      ) : kind === "stone" ? (
+                        <span className={"gearPreview board-default stone-" + key}>
+                          <i className="stoneB" />
+                          <i className="stoneW" />
+                        </span>
+                      ) : (
+                        <span className={"gearPreview board-" + key + " stone-default"}>
+                          <i className="stoneB" />
+                          <i className="stoneW" />
+                        </span>
+                      )}
+                    </span>
+                    <span className="gearName">{gearT(key)}</span>
+                    <span className="gearKind">
+                      {t(kind === "frame" ? "framesGroup" : kind === "stone" ? "stonesGroup" : "boardsGroup")}
+                    </span>
+                    <span className="gearPrice">
+                      {equipped ? t("owned") : owned ? t("equip") : <>{price} <Coins size={15} /></>}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+          {!shopOpen && !p.owned.length && (
+            <small className="explain">{t("noOwnedGear")}</small>
+          )}
+          <button
+            className="outline wide shopToggle"
+            disabled={busy}
+            onClick={() => setShopOpen(!shopOpen)}
+          >
+            {t(shopOpen ? "hideGear" : "showGear")}
+          </button>
         </section>
       </>
     );
@@ -1329,8 +1434,8 @@ function App() {
       {normal && (
         <header className="line">
           <button className="identity" onClick={() => nav("me")}>
-            <div className={"seal " + (!worn&&p.owned.includes(0) ? "frame" : "")}>
-              <Avatar i={p.avatar} portrait={p.portrait} honor={worn}/>
+            <div className="seal">
+              <Avatar i={p.avatar} portrait={p.portrait} honor={worn} frame={frameClass}/>
             </div>
             <div className="identityInfo">
               <div className="userName">
@@ -1343,16 +1448,13 @@ function App() {
                 weekly={p.weekly}
                 skill={p.rated ? Math.round(p.skill.rating) : 0}
                 stars={total}
+                gold={p.gold}
                 t={t}
               />
               <Bar n={lv.x} max={lv.max || 1} />
             </div>
           </button>
           <div className="controls">
-            <button onClick={() => nav("me")}>
-              <Coins size={18} />
-              {p.gold}
-            </button>
             <label className="language">
               <Globe size={18} />
               {["简", "繁", "EN", "日", "한"][lang]}
@@ -1525,7 +1627,7 @@ function App() {
                 </div>
               <b>{t("honorSet")}</b>
               {[0,...honors].map(n=><button className="line honorOption" disabled={busy||!!n&&n>confirmed(p)} aria-pressed={n===worn} key={n} onClick={()=>request("avatar",{honor:n})}>
-              <Avatar i={p.avatar} portrait={p.portrait} honor={n}/><span>{t("honor"+n)}</span>
+              <Avatar i={p.avatar} portrait={p.portrait} honor={n} frame={n===0?frameClass:""}/><span>{t("honor"+n)}</span>
               {n>0&&label(n)}{n===worn?<Check size={17}/>:n>confirmed(p)&&n>0?<Lock size={17}/>:null}
               </button>)}
               </>
@@ -1645,6 +1747,12 @@ function App() {
                           : label(p.cert) +
                             (p.rated < 30 ? " · " + t("temp") : ""),
                       lines: ["rankMeaning", "rankEarn", "rankRules"],
+                    },
+                    {
+                      title: "hGold",
+                      Icon: Coins,
+                      value: p.gold + " " + t("coinsUnit"),
+                      lines: ["goldMeaning", "goldEarn", "goldRules"],
                     },
                   ].map(({ title, Icon, value, lines }) => (
                     <section key={title}>

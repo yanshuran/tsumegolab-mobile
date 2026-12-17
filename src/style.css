@@ -181,7 +181,8 @@ header {
 .metrics span:nth-child(2) svg {
   color: #20796b;
 }
-.metrics span:last-child svg {
+.metrics span:last-child svg,
+.metrics .coin svg {
   color: #be8521;
 }
 .record .avatar {
@@ -877,3 +878,59 @@ summary {
 .honorOption[aria-pressed=true]{background:#e3efdf}
 .honorOption span{flex:1}
 .honorTitle{color:#875513;font-weight:bold}
+.explain{display:block;margin:6px 0 8px;color:#6d6f66;font-weight:400;line-height:1.55;font-size:12px}
+.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:9px;margin-top:8px}
+.medal{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;border-radius:14px;text-align:center;background:linear-gradient(160deg,#fff8e4,#f5dfa8 55%,#ebc878);border:1px solid #d9ad55;box-shadow:0 2px 6px #b9862030,inset 0 1px 0 #fff;position:relative;overflow:hidden}
+.medal::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,#ffffff88 50%,transparent 62%);transform:translateX(-30%);pointer-events:none}
+.medalIcon{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff8e0;background:radial-gradient(circle at 35% 28%,#f8d985,#c88f26 58%,#8f5f12);box-shadow:0 0 0 2px #f3d68f,0 2px 5px #6b450055,inset 0 -2px 4px #0003;position:relative;z-index:1}
+.medalName{font-size:12px;font-weight:700;line-height:1.3;color:#6b4a12;position:relative;z-index:1;overflow-wrap:anywhere}
+.medal.rank{background:linear-gradient(160deg,#eef8f1,#c9e4d2 55%,#a8d0b6);border-color:#7fae8d;box-shadow:0 2px 6px #2f6b4a30,inset 0 1px 0 #fff}
+.medal.rank .medalIcon{background:radial-gradient(circle at 35% 28%,#9fd7ae,#33815b 58%,#1c4d37);box-shadow:0 0 0 2px #b7dcc3,0 2px 5px #1c4d3755,inset 0 -2px 4px #0003}
+.medal.rank .medalName{color:#1f4d38}
+.emptyHonor{margin:4px 0;font-size:12px;color:#7d7f76;grid-column:1/-1}
+.shopHintBox{border-radius:12px;background:#f6f1df;color:#694920;padding:10px 12px;margin:8px 0;font-size:12px;line-height:1.55}
+.shopHintBox .shopBalance{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:6px;font-weight:650;color:#6b4a12}
+.shopHintBox .shopBalance svg{color:#be8521}
+.guideBox{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.guideBox summary{cursor:pointer;font-weight:650;font-size:13px;color:var(--green)}
+.honorList{margin:8px 0 0;padding-left:18px;font-size:12.5px;line-height:1.65;color:#575a52}
+.honorList li{margin:2px 0}
+.honorList b{color:#2f4a3c}
+.gearGroup{margin-top:10px}
+.gearGroupTitle{display:block;font-size:12px;color:#2f4a3c;letter-spacing:.04em}
+.gearList{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.gearList.horizontal{display:flex;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.gearList.horizontal .gearCard{flex:0 0 96px;min-width:96px}
+.gearCard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 6px 9px;border-radius:14px;background:#fffef9;border:1px solid var(--line);text-align:center}
+.gearCard.owned{background:#f3f7f0;border-color:#c6d9c1}
+.gearCard.equipped{background:#e9f1e6;border-color:#8fb98a;box-shadow:inset 0 0 0 1px #b7d5b1}
+.gearArt{height:52px;display:grid;place-items:center;margin-bottom:2px}
+.gearCard .avatar{width:38px;height:38px}
+.gearPreview{width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 0 0 1px #0002}
+.gearPreview.frameBox{width:52px;height:52px;background:none;box-shadow:none}
+.gearPreview.board-default{background:linear-gradient(90deg,transparent 46%,#795331 46% 54%,transparent 54%),linear-gradient(0deg,transparent 46%,#795331 46% 54%,transparent 54%),linear-gradient(135deg,#f9dba4,#dba662)}
+.gearPreview.board-nightrain{background:linear-gradient(90deg,transparent 46%,#1a302e 46% 54%,transparent 54%),linear-gradient(0deg,transparent 46%,#1a302e 46% 54%,transparent 54%),linear-gradient(135deg,#638b85,#365e59)}
+.gearPreview.board-sandal{background:linear-gradient(90deg,transparent 46%,#4a2c16 46% 54%,transparent 54%),linear-gradient(0deg,transparent 46%,#4a2c16 46% 54%,transparent 54%),linear-gradient(135deg,#c98f5b,#8a5a34)}
+.gearPreview.board-maple{background:linear-gradient(90deg,transparent 46%,#6b2e18 46% 54%,transparent 54%),linear-gradient(0deg,transparent 46%,#6b2e18 46% 54%,transparent 54%),linear-gradient(135deg,#e8a56b,#b8562f)}
+.gearPreview.board-galaxy{background:radial-gradient(circle at 70% 25%,#ffffffaa 0 1.2px,transparent 1.8px),radial-gradient(circle at 25% 70%,#ffffff88 0 1.2px,transparent 1.8px),linear-gradient(90deg,transparent 46%,#9aa8e0 46% 54%,transparent 54%),linear-gradient(0deg,transparent 46%,#9aa8e0 46% 54%,transparent 54%),linear-gradient(135deg,#3a4a8a,#141c3f)}
+.gearPreview i{width:17px;height:17px;border-radius:50%;display:block;box-shadow:inset -2px -2px 3px #0003,0 1px 1px #0004}
+.gearPreview .stoneB{background:radial-gradient(circle at 35% 32%,#636867,#26292c 55%,#070a0a)}
+.gearPreview .stoneW{background:radial-gradient(circle at 35% 32%,#fff,#faf9f4 55%,#c9c6bd)}
+.gearPreview.stone-celadon .stoneW{background:radial-gradient(circle at 35% 32%,#fff,#b4e9de 55%,#5d9e98)}
+.gearPreview.stone-obsidian .stoneB{background:radial-gradient(circle at 35% 32%,#8b979a,#354045 55%,#080d10)}
+.gearPreview.stone-obsidian .stoneW{background:radial-gradient(circle at 35% 32%,#fff,#eef4f6 55%,#aebcc4)}
+.gearPreview.stone-amber .stoneB{background:radial-gradient(circle at 35% 32%,#7b674f,#33271a 55%,#0e0905)}
+.gearPreview.stone-amber .stoneW{background:radial-gradient(circle at 35% 32%,#fff6dc,#f0b95e 55%,#a86a1f)}
+.gearPreview.stone-ivory .stoneB{background:radial-gradient(circle at 35% 32%,#6f6b62,#2b2822 55%,#090806)}
+.gearPreview.stone-ivory .stoneW{background:radial-gradient(circle at 35% 32%,#fffef7,#f4ecda 55%,#c9b98f)}
+.gearName{font-weight:650;font-size:13px}
+.gearKind{font-size:10px;color:#8a8c82;margin-top:-2px}
+.gearPrice{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:#875513}
+.gearPrice svg{color:#be8521}
+.gearCard.equipped .gearPrice{color:#2f6b4a;font-weight:650}
+.avatar.frame-bamboo{box-shadow:0 0 0 3px #c89544}
+.avatar.frame-frost{box-shadow:0 0 0 2px #f2fbff,0 0 0 4px #7fb6d9,0 0 10px #a8d8f0aa}
+.avatar.frame-sunset{box-shadow:0 0 0 2px #ffe0a1,0 0 0 4px #e0673a,0 0 10px #ff9b5a99}
+.avatar.frame-dragon{box-shadow:0 0 0 2px #f0d995,0 0 0 4px #22685a,0 0 0 6px #b58a3a,0 0 12px #2c8a7466}
+.avatar.frame-starlight{box-shadow:0 0 0 2px #f4e9ff,0 0 0 4px #8f6bd6,0 0 12px #b79cffcc}
+.identity .seal:has(.avatar[class*="frame-"]){overflow:visible}
