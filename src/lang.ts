@@ -176,6 +176,10 @@ testInfo:"每题计入总时限 30 秒，可自由分配。|每題計入總時�
 
   title: "黑白竞技场|黑白競技場|Go Arena|囲碁アリーナ|바둑 아레나",
   arena: "竞技|競技|Arena|対戦|대전",
+  classic: "经典竞技|經典競技|Classic arena|クラシック対戦|클래식 대전",
+  relax: "休闲解压|休閒解壓|Zen Crush|リラックス|힐링 놀이",
+  offlinePlay: "离线游玩|離線遊玩|Play offline|オフラインで遊ぶ|오프라인 플레이",
+  relaxSub: "疯狂提子 · 禅意 · 清洁|瘋狂提子 · 禪意 · 清潔|Blast · Zen · Clean|ブラスト · 禅 · 清掃|블라스트 · 젠 · 클린",
   bots: "挑战|挑戰|Challenge|挑戦|도전",
   quests: "任务|任務|Quests|任務|미션",
   rank: "排行|排行|Ranking|順位|순위",

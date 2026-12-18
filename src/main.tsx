@@ -48,16 +48,20 @@ import {
   type Answer,
 } from "../shared/game";
 import { Notebook } from "./Notebook";
+import { Relax } from "./Relax";
+import { SoundSettings, SoundButton } from "./SoundSettings";
+import { arenaAudio } from "./audio";
 import { readBook, saveStudy, type Study } from "./studyStore";
 import { Tutorial } from "./Tutorial";
 import { Goban } from "./Goban";
-import { ClassicArt, RankEmblem } from "./Art";
+import { RankEmblem } from "./Art";
 import { FxLayer } from "./Fx";
 import { haptic, initNative } from "./native";
 import { decide } from "../shared/board";
 import { langs, codes, translate } from "./lang";
 import "./style.css";
 import "./theme.css";
+import "./arena.css";
 
 type Current = {
   id: string;
@@ -130,6 +134,8 @@ function Avatar({ i, portrait,honor=0,frame="" }: { i: number; portrait?: string
         src={(import.meta.env.VITE_API_URL || "") + "/api/portrait/" + portrait}
       />
     );
+  if (i === 0)
+    return <div className={frameClass + " mascotAvatar"}><img src="/arena-cat.png" alt="" /></div>;
   return (
     <div
       className={frameClass}
@@ -286,6 +292,7 @@ function App() {
     pending = useRef(false),
     ref = useRef<State | undefined>(undefined);
   function nav(k: string) {
+    if (pageRef.current !== k) arenaAudio.play("navigate");
     setPast(undefined);
     pageRef.current = k;
     P(k);
@@ -346,11 +353,13 @@ function App() {
       step = decide(pz.board, pz.tree, lc.line, coord);
     } catch {
       haptic("error");
+      arenaAudio.play("error");
       flash({ id: Date.now(), text: t("illegal") });
       return;
     }
     if (!step.done) {
       haptic("tap");
+      arenaAudio.play("stone");
       saveLocal({ ...lc, line: step.line });
       return;
     }
@@ -360,6 +369,7 @@ function App() {
     ];
     saveLocal({ match: lc.match, done, line: [] });
     haptic(step.ok ? "ok" : "error");
+    arenaAudio.play(step.ok ? "success" : "error");
     flash({ id: Date.now(), text: step.ok ? "✓ " + t("solved") + " +1" : t("miss") });
     if (done.length >= cur.count)
       sendAnswers(
@@ -532,6 +542,7 @@ function App() {
           after.last.items.length === old.index + 1;
         if ((next?.id === old.id && next.index === old.index + 1) || end) {
           const solved = next ? next.previous : after.last?.items.at(-1)?.ok;
+          arenaAudio.play(solved ? "success" : "error");
           const delta =
             Math.round(after.skill.rating) -
             Math.round(prev.profile.skill.rating);
@@ -574,6 +585,7 @@ function App() {
       offset.current = data.time - Date.now();
       N(data.time);
       if (data.current) {
+        if (!prev?.current) arenaAudio.play("start");
         O("");
         R(undefined);
         if (!prev?.current) nav("arena");
@@ -586,6 +598,7 @@ function App() {
           setTimeout(() => request("pack"), 0);
         }
       } else if (prev?.current) {
+        if (action !== "quit") arenaAudio.play(after.last?.win ? "reward" : "complete");
         if (action === "answers" && after.last?.win) haptic("win");
         nav(action === "quit" ? "arena" : "result");
       }
@@ -610,6 +623,16 @@ function App() {
   const p = s?.profile!,
     g = s?.current,
     res = past ?? p?.last;
+  const previousModal = useRef("");
+  useEffect(() => {
+    if (page !== "relax") arenaAudio.setScene(g || rep ? "play" : "lobby");
+  }, [page, !!g, !!rep]);
+  useEffect(() => {
+    if (previousModal.current !== modal) arenaAudio.play(modal ? "open" : "close");
+    previousModal.current = modal;
+    arenaAudio.overlay("main-modal", !!modal);
+    return () => arenaAudio.overlay("main-modal", false);
+  }, [modal]);
   useEffect(() => {
     if (sessionStorage.relogin) {
       nav("me");
@@ -639,6 +662,10 @@ function App() {
   useEffect(() => {
     let dispose = () => {};
     initNative(() => {
+      if (arenaAudio.hasOverlay("sound-panel")) {
+        window.dispatchEvent(new Event("arena:close-sound"));
+        return true;
+      }
       if (modalRef.current) {
         O("");
         return true;
@@ -658,7 +685,7 @@ function App() {
       const el = (e.target as HTMLElement | null)?.closest?.(
         "button:not(:disabled)",
       );
-      if (el) haptic("tap");
+      if (el && !el.closest(".relaxApp")) haptic("tap");
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
@@ -728,6 +755,15 @@ function App() {
       return () => clearTimeout(id);
     }
   }, [error, lang]);
+  useEffect(() => {
+    const cur = s?.current,
+      lc = localRef.current;
+    if (!cur || !lc || lc.match !== cur.id || cur.mode === "place") return;
+    if (now < cur.end || submitted.current === cur.id) return;
+    if (lc.done.length) sendAnswers(lc.match, lc.done.map((d) => d.line));
+    else if (!pending.current) request("load");
+  }, [now, s]);
+  if (page === "relax") return <Relax close={() => nav("arena")} />;
   if (book)
     return <Notebook items={book} t={t} close={() => setBook(undefined)} />;
   if (lesson)
@@ -740,14 +776,6 @@ function App() {
         }}
       />
     );
-  useEffect(() => {
-    const cur = s?.current,
-      lc = localRef.current;
-    if (!cur || !lc || lc.match !== cur.id || cur.mode === "place") return;
-    if (now < cur.end || submitted.current === cur.id) return;
-    if (lc.done.length) sendAnswers(lc.match, lc.done.map((d) => d.line));
-    else if (!pending.current) request("load");
-  }, [now, s]);
   const warning = (offline || error) && (
     <button
       className="warning"
@@ -779,6 +807,7 @@ function App() {
           <i />
         </div>
         {warning}
+        {offline && <button className="outline" onClick={() => nav("relax")}>{t("offlinePlay")}</button>}
       </div>
     );
   const start = (mode: Mode, bot = 0) =>
@@ -795,6 +824,7 @@ function App() {
         <ChevronLeft />
       </button>
       <strong>{text}</strong>
+      <SoundButton />
       <button className="round" onClick={() => O("help")}>
         <HelpCircle />
       </button>
@@ -1005,6 +1035,11 @@ function App() {
       : label(idx) + " · " + Math.round(p.skill.rating);
     return (
       <>
+        <div className="arenaBrand">
+          <span className="brandStones" aria-hidden="true"><i /><i /></span>
+          <div><b>GO ARENA</b><span>{t("title")}</span><small className="arenaVersion">v1.4.0</small></div>
+          <span className="brandLaurel" aria-hidden="true">✦</span>
+        </div>
         <div className="lobbyLayout v2">
           <aside className="lobbySide">
             <div className="lobbyRail v2">
@@ -1039,10 +1074,8 @@ function App() {
                 onClick={() => start("ai", bot.i)}
               >
                 <span className="modeTag">✦ {t("sub")} ✦</span>
-                <div className="classicArt">
-                  <ClassicArt />
-                </div>
-                <h2>{t("quick")}</h2>
+                <div className="classicArt" aria-hidden="true" />
+                <h2>{t("classic")}</h2>
                 <p>
                   AI · {bot.name} · {label(bot.r)}
                 </p>
@@ -1101,11 +1134,16 @@ function App() {
                   {t("weekly")} {Math.min(4, p.days)}/4
                 </small>
               </button>
-              <button className="modeCard room" onClick={() => nav("rank")}>
-                <span className="modeTag">★ {total} / 180</span>
-                <span className="modeEmoji" aria-hidden="true">🌐</span>
-                <h3>{t("rank")}</h3>
-                <small>{t("competitors")}</small>
+              <button className="modeCard room" onClick={() => nav("relax")}>
+                <span className="modeTag">ZEN · CRUSH · RELAX</span>
+                <span className="modeEmoji" aria-hidden="true">✨</span>
+                <h3>{t("relax")}</h3>
+                <small>{t("relaxSub")}</small>
+              </button>
+              <button className="modeCard notebook" onClick={openBook}>
+                <span className="modeEmoji" aria-hidden="true"><BookOpen /></span>
+                <h3>{t("notebook")}</h3>
+                <small>{t("review")}</small>
               </button>
             </div>
             {!p.rated && !localStorage.arenaLesson && (
@@ -1126,6 +1164,16 @@ function App() {
               </button>
             )}
           </div>
+        </div>
+        <div className="arenaStatus">
+          <button className="dailyRibbon" onClick={() => nav("quests")}>
+            <ScrollText aria-hidden="true" />
+            <b>{t("daily")} · {t("game2")}</b>
+            <span>{Math.min(p.daily, 2)} / 2</span>
+            <span className="ribbonProgress" aria-hidden="true"><i style={{ width: `${Math.min(p.daily, 2) * 50}%` }} /></span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+          <button className="rankRibbon" onClick={() => nav("rank")}><Trophy aria-hidden="true" /><b>{t("rank")}</b><span>★ {total}</span></button>
         </div>
         <div className="lobbySpacer" aria-hidden="true" />
         <button
@@ -1950,7 +1998,17 @@ function App() {
               <Bar n={lv.x} max={lv.max || 1} />
             </div>
           </button>
+          {page === "arena" && <div className="arenaResources">
+            <button onClick={() => nav("me")} aria-label={t("hGold")}><Coins /><b>{p.gold.toLocaleString()}</b><span>+</span></button>
+            <button onClick={() => nav("rank")} aria-label={t("stars")}><Star /><b>{total}</b><span>+</span></button>
+            <button onClick={() => nav("quests")} aria-label={t("daily")}><Flame /><b>{activity}<small>/100</small></b><span>+</span></button>
+          </div>}
           <div className="controls">
+            <SoundButton />
+            {page === "arena" && <div className="arenaTools">
+              <button onClick={() => nav("quests")}><Award /><span>{t("quests")}</span></button>
+              <button onClick={() => O("help")}><HelpCircle /><span>{t("guide")}</span></button>
+            </div>}
             <label className="language">
               <Globe size={18} />
               {["简", "繁", "EN", "日", "한"][lang]}
@@ -2332,4 +2390,4 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<><App /><SoundSettings /></>);
