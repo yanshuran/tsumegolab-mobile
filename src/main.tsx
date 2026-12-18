@@ -1037,7 +1037,7 @@ function App() {
       <>
         <div className="arenaBrand">
           <span className="brandStones" aria-hidden="true"><i /><i /></span>
-          <div><b>GO ARENA</b><span>{t("title")}</span><small className="arenaVersion">v1.4.0</small></div>
+          <div><b>GO ARENA</b><span>{t("title")}</span><small className="arenaVersion">v1.4.2</small></div>
           <span className="brandLaurel" aria-hidden="true">✦</span>
         </div>
         <div className="lobbyLayout v2">

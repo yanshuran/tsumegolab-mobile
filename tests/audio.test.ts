@@ -48,3 +48,11 @@ test("scores have bounded short cues and pentatonic melodies with rests", () => 
   });
   assert.equal(midiHz(69), 440);
 });
+
+test("removed recording preference falls back to scene music without changing volume", () => {
+  const settings = normalizeSound({ track: "karma", music: 0.42, enabled: false });
+  assert.equal(settings.track, "auto");
+  assert.equal(settings.music, 0.42);
+  assert.equal(settings.enabled, false);
+  assert.equal(trackFor("lobby", settings.track), "sakura");
+});

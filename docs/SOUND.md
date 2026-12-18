@@ -43,3 +43,10 @@
 - 浏览器检查首次操作前无 AudioContext、操作后运行、总静音增益接近零、跨刷新设置保留、解压共享主音量、后台暂停恢复和设置期间计时暂停。
 - 离线合成试听 WAV 验证峰值小于 1 且有非零信号，未产生数字削波。试听为音乐片段和提示音合集，非生产混音的实时录音。
 - 手机扬声器听感、耳机平衡及系统音频焦点仍需真机试听微调。
+
+
+## 1.4.2
+
+Restored the original synthesized scene music and removed the imported recording and its playback option. Stored `karma` selections fall back to automatic scene music; mute and volume preferences are preserved.
+
+Both blast and other relaxation modes use `materialSound.ts`: ceramic dry debris, ice high-frequency shards, jade sustained resonance, gold staggered metallic clinks, jelly descending pops, lava low rumble. Blast now forwards the selected material rather than playing one fixed explosion. Selecting a material previews its sound when local and global sound are enabled.

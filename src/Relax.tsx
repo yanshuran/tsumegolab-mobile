@@ -348,7 +348,7 @@ export function Relax({ close }: { close: () => void }) {
     const s = settingsRef.current,
       b = boardRef.current;
     if (modeRef.current === "blast" && s.blastSound)
-      void audio.current?.blast(indices.length, s.effects, boost);
+      void audio.current?.blast(s.material, indices.length, s.effects, boost);
     else if (modeRef.current !== "blast" && s.sound)
       audio.current?.impact(s.material, boost ? 18 : indices.length, s.effects);
     if (s.vibration && Capacitor.isNativePlatform())
@@ -1234,9 +1234,15 @@ export function Relax({ close }: { close: () => void }) {
           棋子材质
           <select
             value={settings.material}
-            onChange={(e) =>
-              setSettings((v) => ({ ...v, material: e.target.value }))
-            }
+            onChange={(e) => {
+              const material = e.target.value;
+              setSettings((v) => ({ ...v, material }));
+              if (activeSound) {
+                if (mode === "blast")
+                  void audio.current?.blast(material, 8, settings.effects);
+                else void audio.current?.impact(material, 8, settings.effects);
+              }
+            }}
           >
             {materials.map((m) => (
               <option value={m.id} key={m.id}>
