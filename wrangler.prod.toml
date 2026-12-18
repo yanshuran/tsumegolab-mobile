@@ -1,0 +1,12 @@
+name = "go-arena-api"
+main = "worker/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = false
+routes = [
+  { pattern = "api.tsumegolab.com", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "go-arena-prod"
+database_id = "16e08315-f924-4eb3-a2bc-5843f1f9dbd7"

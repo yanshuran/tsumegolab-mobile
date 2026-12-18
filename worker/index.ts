@@ -89,8 +89,14 @@ async function get(db: D1Database, q: number) {
   };
 }
 const clamp = (n: number) => Math.max(0, Math.min(21, n));
-async function choose(db: D1Database, user: string, g: Game, p: Player) {
-  const pos = g.items.length;
+async function choose(
+  db: D1Database,
+  user: string,
+  g: Game,
+  p: Player,
+  taken: number[] = [],
+  pos = g.items.length,
+) {
   const r = g.mode === "place" ? rankIndex(p.skill.rating) : g.pool[pos];
   const rows = await db
     .prepare(
@@ -99,7 +105,7 @@ async function choose(db: D1Database, user: string, g: Game, p: Player) {
     .bind(user, r)
     .all<{ id: number; used: number }>();
   const eligible = rows.results.filter(
-    (x) => !g.items.some((it) => it.id === x.id),
+    (x) => !g.items.some((it) => it.id === x.id) && !taken.includes(x.id),
   );
   const fresh = eligible.filter((x) => !x.used);
   const reserve = g.mode !== "exam" && r > p.cert ? exam(r)[0] : 0;
@@ -110,9 +116,10 @@ async function choose(db: D1Database, user: string, g: Game, p: Player) {
       .prepare(
         `SELECT id FROM puzzles WHERE r<>? AND r<21
  AND NOT EXISTS(SELECT 1 FROM seen WHERE player=? AND q=puzzles.id)
+${taken.length ? ` AND id NOT IN (${taken.map(() => "?").join(",")})` : ""}
  ORDER BY abs(r-?),random() LIMIT 1`,
       )
-      .bind(r, user, r)
+      .bind(r, user, ...taken, r)
       .first<{ id: number }>();
     if (!alternate) throw Error("empty");
     pool = [{ id: alternate.id, used: 0 }];
@@ -181,12 +188,113 @@ async function start(
     fresh: false,
     pool,
   };
-  await choose(db, user, g, p);
+  if (mode === "place") await choose(db, user, g, p);
+  else {
+    const pre: number[] = [];
+    for (let k = 0; k < count; k++) {
+      await choose(db, user, g, p, pre, k);
+      pre.push(g.q);
+    }
+    const preFresh: boolean[] = [];
+    for (const id of pre) {
+      const used = await db
+        .prepare("SELECT EXISTS(SELECT 1 FROM seen WHERE player=? AND q=?) e")
+        .bind(user, id)
+        .first<number>("e");
+      preFresh.push(!used);
+    }
+    g.pre = pre;
+    g.preFresh = preFresh;
+    g.q = pre[0];
+    g.fresh = preFresh[0];
+    g.line = [];
+  }
   g.start = Date.now();
   g.end =
     g.start +
     (mode === "ai" ? 90000 : mode === "practice" ? 3600000 : count * 30000);
   p.game = g;
+}
+async function applyLines(
+  db: D1Database,
+  user: string,
+  p: Player,
+  g: Game,
+  lines: unknown,
+  now: number,
+  ops: D1PreparedStatement[],
+  rev: number,
+) {
+  if (!Array.isArray(lines) || lines.length > g.count) throw Error("invalid");
+  const start = g.items.length;
+  for (let pos = start; pos < g.count && pos < lines.length; pos++) {
+    const raw = lines[pos];
+    if (
+      !Array.isArray(raw) ||
+      raw.length > 200 ||
+      raw.some((x) => typeof x !== "string" || !/^[a-s]{2}$/.test(x))
+    )
+      throw Error("invalid");
+    const qid = g.pre?.[pos] ?? (pos === start ? g.q : 0);
+    if (!qid) throw Error("invalid");
+    const q = await get(db, qid);
+    let nextLine: string[] = [];
+    let done = false,
+      ok = false,
+      variation = false;
+    if (raw.length > 0) {
+      let local: string[] = [];
+      let steps = 0;
+      while (!done && steps++ < 400) {
+        const mv = raw[local.length];
+        if (typeof mv !== "string") throw Error("invalid");
+        const step = decide(q.board, q.tree, local, mv);
+        if (
+          step.line.length > raw.length ||
+          step.line.some((x, i) => raw[i] !== x)
+        )
+          throw Error("invalid");
+        local = step.line;
+        if (step.done) {
+          done = true;
+          ok = !!step.ok;
+          variation = !!step.variation;
+          nextLine = local;
+        } else if (local.length >= raw.length) throw Error("invalid");
+      }
+      if (!done || local.length !== raw.length) throw Error("invalid");
+    }
+    g.line = nextLine;
+    const item = {
+      id: qid,
+      cat: q.cat,
+      r: q.r,
+      ok,
+      variation,
+      line: g.line,
+      scored:
+        !!g.line.length && g.fresh && ["ai", "place"].includes(g.mode),
+    };
+    g.items.push(item);
+    rate(p, item, now);
+    ops.push(
+      db
+        .prepare(
+          "INSERT OR IGNORE INTO seen SELECT id,? FROM players WHERE id=? AND rev=?",
+        )
+        .bind(qid, user, rev),
+    );
+    if (g.items.length === g.count) {
+      finish(p, g, now);
+      return;
+    }
+    if (g.pre) {
+      const ni = g.items.length;
+      g.q = g.pre[ni];
+      g.fresh = g.preFresh?.[ni] ?? false;
+      g.line = [];
+    }
+  }
 }
 async function snapshot(db: D1Database, p: Player, rev: number) {
   const g = p.game;
@@ -261,10 +369,35 @@ app.post("/api/play", async (c) => {
   if (action !== "load" && body.rev !== rev)
     return c.json({ error: "stale" }, 409);
   if (g && g.end <= now) {
-    finish(p, g, now);
+    if (
+      (action === "answers" || action === "quit") &&
+      Array.isArray(body.lines)
+    )
+      await applyLines(db, user, p, g, body.lines, now, ops, rev);
+    if (p.game) finish(p, g, now, action === "quit" && !!p.game);
   } else if (g) {
-    if (action === "quit") finish(p, g, now, true);
-    else if (action === "move" || action === "pass") {
+    if (action === "pack") {
+      const ids = g.pre ?? [g.q];
+      const puzzles = [];
+      for (let pi = 0; pi < ids.length; pi++) {
+        const q = await get(db, ids[pi]);
+        puzzles.push({
+          id: ids[pi],
+          r: q.r,
+          cat: q.cat,
+          board: q.board,
+          tree: q.tree,
+          fresh: g.preFresh?.[pi] ?? (pi === 0 ? g.fresh : false),
+        });
+      }
+      return c.json({ match: g.id, puzzles });
+    } else if (action === "answers") {
+      await applyLines(db, user, p, g, body.lines, now, ops, rev);
+    } else if (action === "quit") {
+      if (Array.isArray(body.lines))
+        await applyLines(db, user, p, g, body.lines, now, ops, rev);
+      if (p.game) finish(p, g, now, true);
+    } else if (action === "move" || action === "pass") {
       const q = await get(db, g.q);
       const step =
         action === "pass"
@@ -285,7 +418,12 @@ app.post("/api/play", async (c) => {
         g.items.push(item);
         rate(p, item, now);
         if (g.items.length === g.count) finish(p, g, now);
-        else await choose(db, user, g, p);
+        else if (g.pre) {
+          const ni = g.items.length;
+          g.q = g.pre[ni];
+          g.fresh = g.preFresh?.[ni] ?? false;
+          g.line = [];
+        } else await choose(db, user, g, p);
       }
     } else if (action !== "load") throw Error("locked");
   } else {

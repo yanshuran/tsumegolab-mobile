@@ -45,11 +45,13 @@ import {
   type Player,
   type Board,
   type Mode,
+  type Answer,
 } from "../shared/game";
 import { Notebook } from "./Notebook";
 import { readBook, saveStudy, type Study } from "./studyStore";
 import { Tutorial } from "./Tutorial";
 import { Goban } from "./Goban";
+import { decide } from "../shared/board";
 import { langs, codes, translate } from "./lang";
 import "./style.css";
 
@@ -95,6 +97,20 @@ import { Account, leaveAccount } from "./Account";
 window.addEventListener("storage", (e) => {
   if (e.key === "arenaKey" || e.key === null) location.reload();
 });
+type PackPuzzle = {
+  id: number;
+  r: number;
+  cat: string;
+  board: Board;
+  tree: Answer;
+  fresh: boolean;
+};
+type Pack = { match: string; puzzles: PackPuzzle[] };
+type Local = {
+  match: string;
+  done: { line: string[]; ok: boolean; variation?: boolean }[];
+  line: string[];
+};
 const token = localStorage.arenaKey || crypto.randomUUID();
 localStorage.arenaKey = token;
 import { Portrait } from "./Portrait";
@@ -252,7 +268,13 @@ function App() {
     [filter, H] = useState(-1),
     [modal, O] = useState(""),
     [startRank, A] = useState(5),
-    [shopOpen, setShopOpen] = useState(false);
+    [shopOpen, setShopOpen] = useState(false),
+    [pack, setPack] = useState<Pack | undefined>(undefined),
+    [local, setLocal] = useState<Local | undefined>(undefined);
+  const packRef = useRef<Pack | undefined>(undefined),
+    localRef = useRef<Local | undefined>(undefined),
+    packReq = useRef(""),
+    submitted = useRef("");
   const offset = useRef(0),
     pending = useRef(false),
     ref = useRef<State | undefined>(undefined);
@@ -263,6 +285,96 @@ function App() {
     O("");
     R(undefined);
     window.scrollTo(0, 0);
+  }
+  function saveLocal(v: Local) {
+    localRef.current = v;
+    setLocal(v);
+    try {
+      localStorage.setItem("arenaLocal:" + v.match, JSON.stringify(v));
+    } catch {}
+  }
+  function clearLocal(match?: string) {
+    if (match) {
+      try {
+        localStorage.removeItem("arenaLocal:" + match);
+      } catch {}
+    }
+    localRef.current = undefined;
+    setLocal(undefined);
+  }
+  function readLocal(match: string): Local | undefined {
+    try {
+      const raw = localStorage.getItem("arenaLocal:" + match);
+      if (!raw) return undefined;
+      const v = JSON.parse(raw) as Local;
+      return v && v.match === match && Array.isArray(v.done)
+        ? { ...v, line: Array.isArray(v.line) ? v.line : [] }
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  function sendAnswers(match: string, lines: string[][]) {
+    if (submitted.current === match) return;
+    submitted.current = match;
+    const go = () => {
+      if (pending.current) {
+        setTimeout(go, 50);
+        return;
+      }
+      request("answers", { lines });
+    };
+    setTimeout(go, 0);
+  }
+  function localMove(coord: string) {
+    const cur = ref.current?.current,
+      pk = packRef.current,
+      lc = localRef.current;
+    if (!cur || !pk || !lc || pk.match !== cur.id || lc.match !== cur.id)
+      return;
+    const pz = pk.puzzles[lc.done.length];
+    if (!pz) return;
+    let step;
+    try {
+      step = decide(pz.board, pz.tree, lc.line, coord);
+    } catch {
+      flash({ id: Date.now(), text: t("illegal") });
+      return;
+    }
+    if (!step.done) {
+      saveLocal({ ...lc, line: step.line });
+      return;
+    }
+    const done = [
+      ...lc.done,
+      { line: step.line, ok: step.ok, variation: step.variation },
+    ];
+    saveLocal({ match: lc.match, done, line: [] });
+    flash({ id: Date.now(), text: step.ok ? "✓ " + t("solved") + " +1" : t("miss") });
+    if (done.length >= cur.count)
+      sendAnswers(
+        lc.match,
+        done.map((d) => d.line),
+      );
+  }
+  function localPass() {
+    const cur = ref.current?.current,
+      pk = packRef.current,
+      lc = localRef.current;
+    if (!cur || !pk || !lc || pk.match !== cur.id || lc.match !== cur.id)
+      return;
+    if (lc.done.length >= pk.puzzles.length) return;
+    const done = [
+      ...lc.done,
+      { line: [], ok: false, variation: false },
+    ];
+    saveLocal({ match: lc.match, done, line: [] });
+    flash({ id: Date.now(), text: t("pass") });
+    if (done.length >= cur.count)
+      sendAnswers(
+        lc.match,
+        done.map((d) => d.line),
+      );
   }
   async function request(action: string, props: Record<string, unknown> = {}) {
     if (pending.current) {
@@ -277,7 +389,7 @@ function App() {
       props = queued.props;
     }
     if (
-      ["move", "pass", "review", "rename", "avatar"].includes(action) &&
+      ["move", "pass", "answers", "review", "rename", "avatar"].includes(action) &&
       !saved
     ) {
       props = { ...props, rev: ref.current?.rev };
@@ -348,6 +460,27 @@ function App() {
         setHistory(data.history);
         return;
       }
+      if (action === "pack" && (data as unknown as Pack).puzzles) {
+        const pk = (data as unknown as Pack)!;
+        packRef.current = pk;
+        setPack(pk);
+        const cur = ref.current?.current;
+        let lc = readLocal(pk.match);
+        if (!lc && cur && cur.id === pk.match && cur.index === 0)
+          lc = { match: pk.match, done: [], line: cur.line ?? [] };
+        if (lc && cur && cur.id === pk.match && cur.mode !== "place") {
+          localRef.current = lc;
+          setLocal(lc);
+          if (lc.done.length >= cur.count && pk.puzzles.length >= cur.count) {
+            saveLocal(lc);
+            sendAnswers(
+              lc.match,
+              lc.done.map((d) => d.line),
+            );
+          }
+        }
+        return;
+      }
       if (action === "replay" && data.board) {
         const it = res?.items[Number(props.i)];
         if (it)
@@ -363,6 +496,19 @@ function App() {
       const prev = ref.current;
       ref.current = data;
       S(data);
+      if (data.current) {
+        if (localRef.current && localRef.current.match !== data.current.id)
+          clearLocal(localRef.current.match);
+        if (packRef.current && packRef.current.match !== data.current.id) {
+          packRef.current = undefined;
+          setPack(undefined);
+        }
+      } else if (packRef.current) {
+        clearLocal(packRef.current.match);
+        packRef.current = undefined;
+        setPack(undefined);
+        submitted.current = "";
+      }
       if (action === "rename" || action === "avatar") O("");
       const old = prev?.current,
         next = data.current,
@@ -419,11 +565,20 @@ function App() {
         O("");
         R(undefined);
         if (!prev?.current) nav("arena");
+        if (
+          data.current.mode !== "place" &&
+          packRef.current?.match !== data.current.id &&
+          packReq.current !== data.current.id
+        ) {
+          packReq.current = data.current.id;
+          setTimeout(() => request("pack"), 0);
+        }
       } else if (prev?.current) nav(action === "quit" ? "arena" : "result");
     } catch {
       retry.current = true;
       setOffline(true);
       E(t("error"));
+      if (action === "pack") packReq.current = "";
     } finally {
       pending.current = false;
       B(false);
@@ -501,6 +656,14 @@ function App() {
         }}
       />
     );
+  useEffect(() => {
+    const cur = s?.current,
+      lc = localRef.current;
+    if (!cur || !lc || lc.match !== cur.id || cur.mode === "place") return;
+    if (now < cur.end || submitted.current === cur.id) return;
+    if (lc.done.length) sendAnswers(lc.match, lc.done.map((d) => d.line));
+    else if (!pending.current) request("load");
+  }, [now, s]);
   const warning = (offline || error) && (
     <button
       className="warning"
@@ -516,23 +679,15 @@ function App() {
   if (!s)
     return (
       <div className="splash">
-        ◒　GO ARENA{warning}
-        <button
-          className="outline"
-          style={{ color: "#173f35" }}
-          onClick={openBook}
-        >
-          {t("notebook")}
-        </button>
-        {error && (
-          <button
-            className="outline"
-            style={{ color: "#173f35" }}
-            onClick={() => showLesson(true)}
-          >
-            {t("offline")}
-          </button>
-        )}
+        <img className="splashSeal" src="/seal.svg" alt="" />
+        <h1>GO ARENA</h1>
+        <p>{t("title")}</p>
+        <div className="splashDots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+        {warning}
       </div>
     );
   const start = (mode: Mode, bot = 0) =>
@@ -1213,6 +1368,31 @@ function App() {
 
   function game(a: Current) {
     const time = Math.max(0, Math.ceil((a.end - now) / 1000));
+    const lc =
+      local &&
+      pack &&
+      local.match === a.id &&
+      pack.match === a.id &&
+      a.mode !== "place" &&
+      pack.puzzles.length >= a.count
+        ? local
+        : undefined;
+    const dIndex = lc ? Math.min(lc.done.length, a.count - 1) : a.index;
+    const dPz = lc ? pack!.puzzles[dIndex] : undefined;
+    const dCorrect = lc ? lc.done.filter((d) => d.ok).length : a.correct;
+    const dLine = lc
+      ? lc.done.length < a.count
+        ? lc.line
+        : lc.done.at(-1)?.line ?? []
+      : a.line;
+    const dBoard = lc && dPz ? dPz.board : a.board;
+    const dCat = lc && dPz ? dPz.cat : a.cat;
+    const dR = lc && dPz ? dPz.r : a.r;
+    const dScored =
+      lc && dPz ? !!dPz.fresh && ["ai", "place"].includes(a.mode) : a.scored;
+    const dPrev = lc ? lc.done.at(-1)?.ok : a.previous;
+    const dVar = lc ? lc.done.at(-1)?.variation : a.variation;
+    const waiting = !!lc && lc.done.length >= a.count;
     return (
       <>
         {top(
@@ -1231,7 +1411,7 @@ function App() {
           <div className="line">
             <div>
               {t("my")}
-              <h2>{a.correct}</h2>
+              <h2>{dCorrect}</h2>
             </div>
             <div className={"clock " + (time <= 10 ? "urgent" : "")}>
               <Timer size={20} />
@@ -1239,15 +1419,15 @@ function App() {
               {String(time % 60).padStart(2, "0")}
             </div>
             <div>
-              {a.mode === "ai" ? bots[a.bot].name + " · AI" : label(a.r)}
+              {a.mode === "ai" ? bots[a.bot].name + " · AI" : label(dR)}
               <h2>
                 {a.mode === "ai"
                   ? a.plan.filter((n) => n <= now - a.start).length
-                  : a.index + 1 + "/" + a.count}
+                  : dIndex + 1 + "/" + a.count}
               </h2>
             </div>
           </div>
-          <Bar n={a.index} max={a.count} />
+          <Bar n={lc ? lc.done.length : a.index} max={a.count} />
           {a.goal > 0 && (
             <small>
               {t("required")} · {a.goal}/{a.count}
@@ -1256,34 +1436,40 @@ function App() {
         </section>
         <div className="line">
           <b>
-            ● {t("black")}　{label(a.r)}
+            ● {t("black")}　{label(dR)}
           </b>
           <span>
-            {t(a.cat)}　{a.index + 1} / {a.count}
+            {t(dCat)}　{dIndex + 1} / {a.count}
           </span>
         </div>
         <Goban
-          b={a.board}
-          line={a.line}
+          b={dBoard}
+          line={dLine}
           gear={p.equipped}
           move={
-            !busy && !localStorage.getItem(queueKey) && time && !modal
-              ? (coord) => request("move", { coord })
-              : undefined
+            waiting
+              ? undefined
+              : !busy &&
+                  !modal &&
+                  time &&
+                  (lc || !localStorage.getItem(queueKey))
+                ? (coord) =>
+                    lc ? localMove(coord) : request("move", { coord })
+                : undefined
           }
         />
         <div className="line">
-          <small>{t(a.scored ? "rated" : "unrated")}</small>
-          {a.index > 0 && (
-            <b className={a.previous ? "" : "red"}>
-              {a.previous ? "✓ " : "× "}
-              {t(a.previous ? "solved" : a.variation ? "var" : "miss")}
+          <small>{t(dScored ? "rated" : "unrated")}</small>
+          {(lc ? lc.done.length : a.index) > 0 && (
+            <b className={dPrev ? "" : "red"}>
+              {dPrev ? "✓ " : "× "}
+              {t(dPrev ? "solved" : dVar ? "var" : "miss")}
             </b>
           )}
           <button
             className="outline"
-            disabled={busy}
-            onClick={() => request("pass")}
+            disabled={busy || waiting}
+            onClick={() => (lc ? localPass() : request("pass"))}
           >
             {t("pass")} <ChevronRight size={16} />
           </button>
@@ -1698,7 +1884,17 @@ function App() {
             ) : modal === "quit" ? (
               <>
                 <p>{t("leave")}</p>
-                <button className="primary" onClick={() => request("quit")}>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    request(
+                      "quit",
+                      local && s?.current && local.match === s.current.id
+                        ? { lines: local.done.map((d) => d.line) }
+                        : {},
+                    )
+                  }
+                >
                   {t("back")}
                 </button>
               </>

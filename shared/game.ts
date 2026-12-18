@@ -82,6 +82,8 @@ export type Game = {
   fresh: boolean;
   seed: number;
   pool: number[];
+  pre?: number[];
+  preFresh?: boolean[];
 };
 export type Result = Pick<
   Game,
