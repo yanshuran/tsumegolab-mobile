@@ -137,6 +137,8 @@ export function player() {
     stars: Array<number>(60).fill(0),
     played: [] as number[],
     wins: 0,
+    streak: 0,
+    bestStreak: 0,
     completed: 0,
     correct: 0,
     reviewed: 0,
@@ -307,6 +309,12 @@ export function finish(p: Player, g: Game, now: number, quit = false): Result {
       if (p.days === 4) gain(p, 100, 100);
     }
     if (p.daily === 2) gain(p, 20, 10);
+    if (g.mode === "ai" && valid) {
+      if (win) {
+        p.streak = (p.streak ?? 0) + 1;
+        p.bestStreak = Math.max(p.bestStreak ?? 0, p.streak);
+      } else p.streak = 0;
+    }
     if (win) {
       p.wins++;
       badge(p, "victory");

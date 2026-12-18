@@ -51,9 +51,13 @@ import { Notebook } from "./Notebook";
 import { readBook, saveStudy, type Study } from "./studyStore";
 import { Tutorial } from "./Tutorial";
 import { Goban } from "./Goban";
+import { ClassicArt, RankEmblem } from "./Art";
+import { FxLayer } from "./Fx";
+import { haptic, initNative } from "./native";
 import { decide } from "../shared/board";
 import { langs, codes, translate } from "./lang";
 import "./style.css";
+import "./theme.css";
 
 type Current = {
   id: string;
@@ -269,12 +273,15 @@ function App() {
     [modal, O] = useState(""),
     [startRank, A] = useState(5),
     [shopOpen, setShopOpen] = useState(false),
+    [meTab, setMeTab] = useState(0),
     [pack, setPack] = useState<Pack | undefined>(undefined),
     [local, setLocal] = useState<Local | undefined>(undefined);
   const packRef = useRef<Pack | undefined>(undefined),
     localRef = useRef<Local | undefined>(undefined),
     packReq = useRef(""),
-    submitted = useRef("");
+    submitted = useRef(""),
+    modalRef = useRef("");
+  modalRef.current = modal;
   const offset = useRef(0),
     pending = useRef(false),
     ref = useRef<State | undefined>(undefined);
@@ -338,10 +345,12 @@ function App() {
     try {
       step = decide(pz.board, pz.tree, lc.line, coord);
     } catch {
+      haptic("error");
       flash({ id: Date.now(), text: t("illegal") });
       return;
     }
     if (!step.done) {
+      haptic("tap");
       saveLocal({ ...lc, line: step.line });
       return;
     }
@@ -350,6 +359,7 @@ function App() {
       { line: step.line, ok: step.ok, variation: step.variation },
     ];
     saveLocal({ match: lc.match, done, line: [] });
+    haptic(step.ok ? "ok" : "error");
     flash({ id: Date.now(), text: step.ok ? "✓ " + t("solved") + " +1" : t("miss") });
     if (done.length >= cur.count)
       sendAnswers(
@@ -369,6 +379,7 @@ function App() {
       { line: [], ok: false, variation: false },
     ];
     saveLocal({ match: lc.match, done, line: [] });
+    haptic("tap");
     flash({ id: Date.now(), text: t("pass") });
     if (done.length >= cur.count)
       sendAnswers(
@@ -458,6 +469,7 @@ function App() {
       if (data.history) {
         setEvents(data.events);
         setHistory(data.history);
+        if (pageRef.current === "me") setTimeout(() => request("boards"), 0);
         return;
       }
       if (action === "pack" && (data as unknown as Pack).puzzles) {
@@ -573,7 +585,10 @@ function App() {
           packReq.current = data.current.id;
           setTimeout(() => request("pack"), 0);
         }
-      } else if (prev?.current) nav(action === "quit" ? "arena" : "result");
+      } else if (prev?.current) {
+        if (action === "answers" && after.last?.win) haptic("win");
+        nav(action === "quit" ? "arena" : "result");
+      }
     } catch {
       retry.current = true;
       setOffline(true);
@@ -619,6 +634,75 @@ function App() {
       window.removeEventListener("online", sync);
       window.removeEventListener("offline", disconnected);
       document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+  useEffect(() => {
+    let dispose = () => {};
+    initNative(() => {
+      if (modalRef.current) {
+        O("");
+        return true;
+      }
+      if (pageRef.current !== "arena") {
+        nav("arena");
+        return true;
+      }
+      return false;
+    }).then((fn) => {
+      dispose = fn || (() => {});
+    });
+    return () => dispose();
+  }, []);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest?.(
+        "button:not(:disabled)",
+      );
+      if (el) haptic("tap");
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, []);
+  useEffect(() => {
+    if (!window.matchMedia("(hover: hover)").matches) return;
+    let current: HTMLElement | null = null;
+    const reset = () => {
+      if (current) {
+        current.style.removeProperty("--rx");
+        current.style.removeProperty("--ry");
+        current.style.removeProperty("--mx");
+        current.style.removeProperty("--my");
+        current = null;
+      }
+    };
+    const move = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest?.(
+        ".modeCard",
+      ) as HTMLElement | null;
+      if (!el) {
+        reset();
+        return;
+      }
+      if (current && current !== el) reset();
+      current = el;
+      const b = el.getBoundingClientRect();
+      const x = (e.clientX - b.left) / b.width;
+      const y = (e.clientY - b.top) / b.height;
+      el.style.setProperty("--ry", ((x - 0.5) * 9).toFixed(2) + "deg");
+      el.style.setProperty("--rx", ((0.5 - y) * 9).toFixed(2) + "deg");
+      el.style.setProperty("--mx", Math.round(x * 100) + "%");
+      el.style.setProperty("--my", Math.round(y * 100) + "%");
+    };
+    const out = (e: PointerEvent) => {
+      const from = (e.target as HTMLElement | null)?.closest?.(".modeCard");
+      const to = (e.relatedTarget as HTMLElement | null)?.closest?.(".modeCard");
+      if (from && from !== to) reset();
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerout", out);
+    return () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerout", out);
     };
   }, []);
   useEffect(() => {
@@ -679,6 +763,13 @@ function App() {
   if (!s)
     return (
       <div className="splash">
+        <span className="splashHill h1" aria-hidden="true" />
+        <span className="splashHill h2" aria-hidden="true" />
+        <span className="splashStone b" aria-hidden="true" />
+        <span className="splashStone w" aria-hidden="true" />
+        <span className="splashSpark ps1" aria-hidden="true">✦</span>
+        <span className="splashSpark ps2" aria-hidden="true">✧</span>
+        <span className="splashSpark ps3" aria-hidden="true">✦</span>
         <img className="splashSeal" src="/seal.svg" alt="" />
         <h1>GO ARENA</h1>
         <p>{t("title")}</p>
@@ -712,7 +803,7 @@ function App() {
   const cardBot = (b: typeof bot, n: number, ranked = false) => (
     <button
       key={b.i}
-      className="row"
+      className="row botRow"
       disabled={busy}
       onClick={() => start("ai", b.i)}
     >
@@ -736,9 +827,7 @@ function App() {
         className="panel shortcut"
         onClick={() => (!p.placed && p.rated < 30 ? O("place") : nav("me"))}
       >
-        <span className="tile">
-          <Target />
-        </span>
+        <span className="art3d" aria-hidden="true">🎯</span>
         <b>{t(!p.placed && p.rated < 30 ? "test" : "skill")}</b>
         <small>
           {!p.rated
@@ -748,9 +837,7 @@ function App() {
         <ChevronRight />
       </button>
       <button className="panel shortcut" onClick={() => start("practice")}>
-        <span className="tile clay">
-          <BookOpen />
-        </span>
+        <span className="art3d" aria-hidden="true">📖</span>
         <b>{t("practice")}</b>
         <small>{t("unrated")}</small>
         <ChevronRight />
@@ -777,7 +864,7 @@ function App() {
     ["game2", p.daily >= 2, 40],
   ] as const;
   const progress = (
-    <section className="panel">
+    <section className="panel dailyPanel">
       <div className="line">
         <b>
           <Flame size={18} /> {t("daily")}
@@ -818,6 +905,7 @@ function App() {
     const needPlace = !p.placed && p.rated < 30;
     return (
       <section className="panel promotion">
+        <span className="promoArt" aria-hidden="true">👑</span>
         <div className="line">
           <b>
             <Award size={19} /> {t("promote")}
@@ -901,61 +989,160 @@ function App() {
   }
   const promo = promotionCard();
   function home() {
+    const questTodo = !p.review || p.daily < 2;
+    const needPlace = !p.placed && p.rated < 30;
+    const target = p.cert + 1,
+      placing = p.cert < 0,
+      capped = target >= ranks.length;
+    const [count, goal] = exam(target);
+    const promoSub = placing
+      ? t("test")
+      : capped
+        ? label(p.cert)
+        : label(p.cert) + " → " + label(target);
+    const testSub = needPlace
+      ? "10 · 05:00"
+      : label(idx) + " · " + Math.round(p.skill.rating);
     return (
       <>
-        <div className="hero">
-          <div className="eyebrow">GO ARENA　/　01</div>
-          <h1>{t("title")}</h1>
-          <p>{t("sub")}</p>
-          <div className="goStone white"></div>
-          <div className="goStone black"></div>
-          <button
-            className="gold"
-            disabled={busy}
-            onClick={() => start("ai", bot.i)}
-          >
-            <Swords size={21} /> {t("quick")} <ArrowRight size={19} />
-          </button>
-          <div className="herofoot">
-            <span>
-              AI · {bot.name}　{label(bot.r)}
-            </span>
-            <button onClick={() => O("help")}>
-              <HelpCircle size={15} /> {t("help")}
-            </button>
+        <div className="lobbyLayout v2">
+          <aside className="lobbySide">
+            <div className="lobbyRail v2">
+              <button onClick={() => nav("bots")}>
+                <span className="railOrb o1" aria-hidden="true">🤖</span>
+                <b>{t("bots")}</b>
+                <small>60 AI</small>
+              </button>
+              <button onClick={() => nav("quests")}>
+                <span className="railOrb o2" aria-hidden="true">🎁</span>
+                <b>{t("quests")}</b>
+                <small>{activity} / 100</small>
+                {questTodo && <i className="railDot" />}
+              </button>
+              <button onClick={() => nav("rank")}>
+                <span className="railOrb o3" aria-hidden="true">🏆</span>
+                <b>{t("rank")}</b>
+                <small>★ {total}</small>
+              </button>
+              <button onClick={() => nav("me")}>
+                <span className="railOrb o4" aria-hidden="true">🛍️</span>
+                <b>{t("shop")}</b>
+                <small>🪙 {p.gold}</small>
+              </button>
+            </div>
+          </aside>
+          <div className="lobbyCenter v2">
+            <div className="modeGrid">
+              <button
+                className="modeCard classic"
+                disabled={busy}
+                onClick={() => start("ai", bot.i)}
+              >
+                <span className="modeTag">✦ {t("sub")} ✦</span>
+                <div className="classicArt">
+                  <ClassicArt />
+                </div>
+                <h2>{t("quick")}</h2>
+                <p>
+                  AI · {bot.name} · {label(bot.r)}
+                </p>
+              </button>
+              <button
+                className="modeCard lightning"
+                onClick={() => (needPlace ? O("place") : nav("me"))}
+              >
+                <span className="modeTag">{t("sub")}</span>
+                <span className="modeEmoji" aria-hidden="true">🎯</span>
+                <h3>{t(needPlace ? "test" : "skill")}</h3>
+                <small>{testSub}</small>
+              </button>
+              <button
+                className="modeCard tsumego"
+                disabled={busy}
+                onClick={() => start("practice")}
+              >
+                <span className="modeTag">∞ · {t("unrated")}</span>
+                <span className="modeEmoji" aria-hidden="true">📖</span>
+                <h3>{t("practice")}</h3>
+                <small>{t("unrated")}</small>
+              </button>
+              <button
+                className={"modeCard global" + (focus ? " ready" : "")}
+                disabled={busy}
+                onClick={() =>
+                  focus ? O("exam") : needPlace ? O("place") : start("ai", bot.i)
+                }
+              >
+                <span className="modeTag">
+                  {t("boost")} +{rankBonus(confirmed(p))}%
+                </span>
+                <span className="modeEmoji" aria-hidden="true">👑</span>
+                <h3>{t("promote")}</h3>
+                <small>
+                  {promoSub}
+                  {!placing && !capped
+                    ? ` · ${goal}/${count}`
+                    : ""}
+                </small>
+              </button>
+              <button className="modeCard ai" onClick={() => nav("bots")}>
+                <span className="modeTag">{t("ai")}</span>
+                <span className="modeEmoji" aria-hidden="true">🤖</span>
+                <h3>{t("bots")}</h3>
+                <small>60 AI · {t("stars")} {total}/180</small>
+              </button>
+              <button className="modeCard team" onClick={() => nav("quests")}>
+                <span className="modeTag">
+                  {t("daily")} · {activity} / 100
+                </span>
+                <span className="modeEmoji" aria-hidden="true">🎁</span>
+                <h3>{t("quests")}</h3>
+                <small>
+                  {t("weekly")} {Math.min(4, p.days)}/4
+                </small>
+              </button>
+              <button className="modeCard room" onClick={() => nav("rank")}>
+                <span className="modeTag">★ {total} / 180</span>
+                <span className="modeEmoji" aria-hidden="true">🌐</span>
+                <h3>{t("rank")}</h3>
+                <small>{t("competitors")}</small>
+              </button>
+            </div>
+            {!p.rated && !localStorage.arenaLesson && (
+              <button className="row tutorial" onClick={() => showLesson(true)}>
+                <Play size={16} />
+                <span className="grow">
+                  {t("tutorial")} · {t("capture")}
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            )}
+            {res && (
+              <button className="row panel" onClick={() => nav("result")}>
+                <RotateCcw />
+                {t("replay")} <span className="grow" />
+                {res.correct}/{res.items.length}
+                <ChevronRight />
+              </button>
+            )}
           </div>
         </div>
-        {promo}
-        {actions}
-        {!p.rated && !localStorage.arenaLesson && (
-          <button className="row tutorial" onClick={() => showLesson(true)}>
-            <Play size={16} />
-            <span className="grow">
-              {t("tutorial")} · {t("capture")}
-            </span>
-            <ChevronRight size={16} />
-          </button>
-        )}
-        <div className="line sectionTitle">
-          <h2>{t("ai")}</h2>
-          <button onClick={() => nav("bots")}>
-            {t("all")} 60 <ChevronRight size={16} />
-          </button>
-        </div>
-        <section className="panel compact">
-          {bots
-            .slice(Math.min(57, bot.i), Math.min(57, bot.i) + 3)
-            .map((b, i) => cardBot(b, i))}
-        </section>
-        {progress}
-        {res && (
-          <button className="row panel" onClick={() => nav("result")}>
-            <RotateCcw />
-            {t("replay")} <span className="grow" />
-            {res.correct}/{res.items.length}
-            <ChevronRight />
-          </button>
-        )}
+        <div className="lobbySpacer" aria-hidden="true" />
+        <button
+          className="gold lobbyStart"
+          disabled={busy}
+          onClick={() => start("ai", bot.i)}
+        >
+          <span className="qsText">
+            <small>
+              AI · {bot.name} · {label(bot.r)}
+            </small>
+            <b>{t("quick")}</b>
+          </span>
+          <span className="qgo" aria-hidden="true">
+            <Play size={18} fill="currentColor" />
+          </span>
+        </button>
       </>
     );
   }
@@ -1052,6 +1239,9 @@ function App() {
       ),
       ...p.badges.filter((x) => x.startsWith("rank ")),
     ];
+    const winRate = p.completed ? Math.round((100 * p.wins) / p.completed) : 0;
+    const myRank = rows.find((x) => x.self && x.tab === 1)?.pos;
+    const certLabel = p.cert >= 0 ? label(p.cert) : label(idx);
     return (
       <>
         <div className="line">
@@ -1060,51 +1250,111 @@ function App() {
             {t("guide")}
           </button>
         </div>
-        <Account
-          token={token}
-          email={s?.email || ""}
-          t={t}
-          lang={lang}
-          blocked={busy || offline || !!localStorage.getItem(queueKey)}
-        />
-        <section className="panel">
-          <div className="line">
-            <button
-              className="avatarEdit"
-              onClick={() => O("avatar")}
-              aria-label={t("avatar")}
-            >
-              <Avatar i={p.avatar} portrait={p.portrait} honor={worn} frame={frameClass}/>
-              <small>{t("avatar")}</small>
-            </button>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <b style={{ overflowWrap: "anywhere" }}>{p.nickname}</b>
-{!!worn&&<small className="honorTitle">{t("honor"+worn)}</small>}
-              <Metrics
-                weekly={p.weekly}
-                skill={p.rated ? Math.round(p.skill.rating) : 0}
-                stars={total}
-                gold={p.gold}
-                t={t}
-              />
-            </div>
-            <button
-              className="outline"
-              onClick={() => {
-                setName(p.nickname);
-                O("rename");
-              }}
-            >
-              {t("rename")}
-            </button>
-          </div>
-          <p>{t("boost")} <b>+{rankBonus(confirmed(p))}%</b></p>
-          {!s?.email && (
-            <p>
-              <small>{t("guestNote")}</small>
-            </p>
-          )}
-          <details>
+        <div className="profileLayout">
+          <aside className="profileTabs">
+            {[
+              ["tabInfo", "📋"],
+              ["tabRecord", "📈"],
+              ["tabHonor", "🏆"],
+              ["tabShop", "🛍️"],
+            ].map(([k, ic], i) => (
+              <button
+                key={k}
+                className={meTab === i ? "active" : ""}
+                onClick={() => setMeTab(i)}
+              >
+                <span aria-hidden="true">{ic}</span>
+                {t(k)}
+              </button>
+            ))}
+          </aside>
+          <div className="profileContent">
+            {meTab === 0 && (
+              <>
+                <section className="panel profileCard">
+                  <div className="profileHead">
+                    <button
+                      className="avatarEdit"
+                      onClick={() => O("avatar")}
+                      aria-label={t("avatar")}
+                    >
+                      <Avatar i={p.avatar} portrait={p.portrait} honor={worn} frame={frameClass}/>
+                      <small>{t("avatar")}</small>
+                    </button>
+                    <div className="profileMeta">
+                      <b style={{ overflowWrap: "anywhere" }}>{p.nickname}</b>
+                      <div className="profileTags">
+                        <span className="tagGold">🪙 {p.gold}</span>
+                        <span className="tagBlue">🏅 {label(idx)}</span>
+                        <span className="tagViolet">Lv.{lv.n}</span>
+                      </div>
+                    </div>
+                    <button
+                      className="outline profileRename"
+                      onClick={() => {
+                        setName(p.nickname);
+                        O("rename");
+                      }}
+                    >
+                      {t("rename")}
+                    </button>
+                  </div>
+                  <div className="profileBody">
+                    <div className="emblem">
+                      <RankEmblem className="rankEmblemSvg" />
+                      <b>{certLabel}</b>
+                      <div className="pts">⭐ {total} / 180</div>
+                      <div className="rankProg">
+                        <i style={{ width: Math.min(100, (100 * total) / 180) + "%" }} />
+                      </div>
+                    </div>
+                    <div className="profileStats">
+                      <div>
+                        <small>🌐 {t("globalRank")}</small>
+                        <b>{myRank ? "#" + myRank : "—"}</b>
+                      </div>
+                      <div>
+                        <small>📈 {t("winRate")}</small>
+                        <b>{winRate}%</b>
+                      </div>
+                      <div>
+                        <small>🎯 {t("totalGames")}</small>
+                        <b>{p.completed}</b>
+                      </div>
+                      <div>
+                        <small>🔥 {t("bestStreak")}</small>
+                        <b>{p.bestStreak ?? 0}</b>
+                      </div>
+                      <div>
+                        <small>⭐ {t("hStars")}</small>
+                        <b>{total} / 180</b>
+                      </div>
+                      <div>
+                        <small>🪙 {t("hGold")}</small>
+                        <b>{p.gold}</b>
+                      </div>
+                      <div>
+                        <small>🏅 {t("cert")}</small>
+                        <b>
+                          {p.cert >= 0 ? label(p.cert) : "—"}{" "}
+                          {p.rated < 30 && <em>{t("temp")}</em>}
+                        </b>
+                      </div>
+                      <div>
+                        <small>🔥 {t("hWeekly")}</small>
+                        <b>{p.weekly} / 700</b>
+                      </div>
+                    </div>
+                  </div>
+                  <p className="boostLine">
+                    {t("boost")} <b>+{rankBonus(confirmed(p))}%</b>
+                  </p>
+                  {!s?.email && (
+                    <p>
+                      <small>{t("guestNote")}</small>
+                    </p>
+                  )}
+                  <details>
             <summary>{t("logs")}</summary>
             {events.map((e) => (
               <div className="line record" key={e.at}>
@@ -1138,8 +1388,15 @@ function App() {
               </div>
             ))}
           </details>
-        </section>
-        <section className="panel dark">
+                </section>
+                <Account
+          token={token}
+          email={s?.email || ""}
+          t={t}
+          lang={lang}
+          blocked={busy || offline || !!localStorage.getItem(queueKey)}
+        />
+                <section className="panel dark">
           <div className="line">
             <b>
               Lv.{lv.n} {lv.prestige ? "★" + lv.prestige : ""}
@@ -1162,8 +1419,12 @@ function App() {
             </div>
           </div>
         </section>
-        {promo}
-        {scores.length > 0 && (
+                {promo}
+              </>
+            )}
+            {meTab === 1 && (
+              <>
+                {scores.length > 0 && (
           <section className="panel">
             <b>{t("trend")}</b>
             <svg viewBox="0 0 300 75" width="100%">
@@ -1192,13 +1453,13 @@ function App() {
             ))}
           </section>
         )}
-        <button className="panel row" onClick={openBook}>
+                <button className="panel row" onClick={openBook}>
           <BookOpen />
           {t("notebook")}
           <span className="grow" />
           <ChevronRight size={16} />
         </button>
-        {history.length > 0 && (
+                {history.length > 0 && (
           <section className="panel">
             <b>{t("record")}</b>
             {history.map((m) => (
@@ -1229,7 +1490,9 @@ function App() {
             ))}
           </section>
         )}
-        <section className="panel">
+              </>
+            )}
+            {meTab === 2 && (<><section className="panel">
           <b>
             <Award size={18} /> {t("ach")} · {p.badges.length}
           </b>
@@ -1302,8 +1565,8 @@ function App() {
               </li>
             </ul>
           </details>
-        </section>
-        <section className="panel">
+        </section></>)}
+            {meTab === 3 && (<><section className="panel">
           <b>
             <ShoppingBag size={18} /> {t("shop")}
           </b>
@@ -1361,7 +1624,9 @@ function App() {
           >
             {t(shopOpen ? "hideGear" : "showGear")}
           </button>
-        </section>
+        </section></>)}
+          </div>
+        </div>
       </>
     );
   }
@@ -1427,14 +1692,36 @@ function App() {
               </h2>
             </div>
           </div>
-          <Bar n={lc ? lc.done.length : a.index} max={a.count} />
+          {lc ? (
+            <div className="pips" aria-hidden="true">
+              {Array.from({ length: a.count }, (_, i) => {
+                const d = lc.done[i];
+                return (
+                  <i
+                    key={i}
+                    className={
+                      d
+                        ? d.ok
+                          ? "ok"
+                          : "bad"
+                        : i === lc.done.length
+                          ? "now"
+                          : ""
+                    }
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <Bar n={a.index} max={a.count} />
+          )}
           {a.goal > 0 && (
             <small>
               {t("required")} · {a.goal}/{a.count}
             </small>
           )}
         </section>
-        <div className="line">
+        <div className="line gameInfo">
           <b>
             ● {t("black")}　{label(dR)}
           </b>
@@ -1442,23 +1729,25 @@ function App() {
             {t(dCat)}　{dIndex + 1} / {a.count}
           </span>
         </div>
-        <Goban
-          b={dBoard}
-          line={dLine}
-          gear={p.equipped}
-          move={
-            waiting
-              ? undefined
-              : !busy &&
-                  !modal &&
-                  time &&
-                  (lc || !localStorage.getItem(queueKey))
-                ? (coord) =>
-                    lc ? localMove(coord) : request("move", { coord })
-                : undefined
-          }
-        />
-        <div className="line">
+        <div className="boardStage">
+          <Goban
+            b={dBoard}
+            line={dLine}
+            gear={p.equipped}
+            move={
+              waiting
+                ? undefined
+                : !busy &&
+                    !modal &&
+                    time &&
+                    (lc || !localStorage.getItem(queueKey))
+                  ? (coord) =>
+                      lc ? localMove(coord) : request("move", { coord })
+                  : undefined
+            }
+          />
+        </div>
+        <div className="line gameActions">
           <small>{t(dScored ? "rated" : "unrated")}</small>
           {(lc ? lc.done.length : a.index) > 0 && (
             <b className={dPrev ? "" : "red"}>
@@ -1495,11 +1784,29 @@ function App() {
           : res.mode === "place"
             ? label(rankIndex(res.before + res.delta)) + " · " + t("temp")
             : t("practice");
+    const tone = res.valid
+      ? res.win
+        ? "win"
+        : competitive && res.correct === res.ai
+          ? "draw"
+          : res.mode === "practice"
+            ? "draw"
+            : "lose"
+      : "lose";
     return (
       <>
         {top(t("result"), () => nav("arena"))}
-        <section className="panel dark final">
-          <Trophy size={36} />
+        <section className={"panel dark final " + tone}>
+          {tone !== "lose" && (
+            <span className="confetti" aria-hidden="true">
+              {Array.from({ length: 12 }, (_, i) => (
+                <i key={i} />
+              ))}
+            </span>
+          )}
+          <div className="finalMedal">
+            <Trophy size={40} />
+          </div>
           <h2>{headline}</h2>
           <h1>
             {res.correct} {competitive ? " : " : " / "}
@@ -1581,7 +1888,9 @@ function App() {
             </button>
           ))}
         </div>
-        <Goban b={r.board} line={moves.slice(0, step)} gear={p.equipped} />
+        <div className="boardStage">
+          <Goban b={r.board} line={moves.slice(0, step)} gear={p.equipped} />
+        </div>
         <div className="line">
           <button
             className="outline"
@@ -1616,7 +1925,8 @@ function App() {
   }
   const normal = !g && !rep && page !== "result";
   return (
-    <main>
+    <main className={"page-" + (g ? "game" : rep ? "replay" : page)}>
+      <FxLayer />
       {normal && (
         <header className="line">
           <button className="identity" onClick={() => nav("me")}>
@@ -1696,7 +2006,8 @@ function App() {
               </button>
             ))}
           </div>
-          <section className="panel">
+          <div className="rankGrid">
+          <section className="panel rankInfo">
             <p>{t(["weekInfo", "skillInfo", "starInfo"][tab])}</p>
             <small>{t("simNote")}</small>
             <div className="line personal">
@@ -1714,6 +2025,8 @@ function App() {
                 }
               </strong>
             </div>
+          </section>
+          <section className="panel rankList">
             {rows
               .filter((x) => x.tab === tab)
               .map((x, i) => (
@@ -1745,6 +2058,7 @@ function App() {
                 </div>
               ))}
           </section>
+          </div>
         </>
       ) : (
         list(false)
@@ -1761,6 +2075,9 @@ function App() {
               >
                 <Icon size={22} />
                 {t(key)}
+                {key === "quests" && (!p.review || p.daily < 2) && (
+                  <i className="navDot" />
+                )}
               </button>
             );
           })}

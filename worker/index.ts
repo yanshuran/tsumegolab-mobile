@@ -359,6 +359,8 @@ app.post("/api/play", async (c) => {
     g = p.game,
     now = Date.now();
   p.avatar ??= 0;
+  p.streak ??= 0;
+  p.bestStreak ??= 0;
   p.nickname ||= "Guest-" + crypto.randomUUID().slice(0, 6);
   p.weekly ??= activityPoints(p);
   if (!g) rotate(p, now);

@@ -1,0 +1,1005 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Go Arena · 横屏核心界面设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ice: #a9e4ff;
+    --sky: #55b8ff;
+    --royal: #2f6bff;
+    --deep: #0b1a52;
+    --navy: #1b2a66;
+    --ink: #1f3478;
+    --gold: #ffd35c;
+    --gold-2: #ffad2b;
+    --gold-deep: #b86a05;
+    --font: "Nunito", "Baloo 2", "Arial Rounded MT Bold", "PingFang SC",
+      "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  }
+  html, body { background: #060d2c; font-family: var(--font); color: #fff; }
+  body { min-height: 100vh; padding: 26px 0 60px; }
+  .toolbar {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+    z-index: 99; display: flex; gap: 8px; background: rgba(10, 20, 70, .82);
+    border: 1px solid rgba(255,255,255,.35); padding: 6px; border-radius: 999px;
+    backdrop-filter: blur(12px);
+  }
+  .toolbar button {
+    border: 0; background: transparent; color: #cfe2ff; font: 800 12px var(--font);
+    padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .toolbar button.on { background: linear-gradient(180deg, #ffe574, #ffb120); color: #5a3000; }
+  .screen {
+    position: relative; width: 1600px; height: 900px; margin: 0 auto 46px;
+    overflow: hidden; border-radius: 26px; isolation: isolate;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255,255,255,.15);
+  }
+  body.only-lobby .screen.profile,
+  body.only-profile .screen.lobby { display: none; }
+  body.only-lobby .toolbar, body.only-profile .toolbar { display: none; }
+  body.only-lobby, body.only-profile { padding: 0; overflow: hidden; }
+  body.only-lobby .screen, body.only-profile .screen { margin: 0; border-radius: 0; }
+  /* ============ 背景 ============ */
+  .bg {
+    position: absolute; inset: 0; z-index: -3;
+    background:
+      radial-gradient(900px 520px at 12% 6%, rgba(126, 214, 255, .75), transparent 62%),
+      radial-gradient(900px 520px at 88% 8%, rgba(174, 150, 255, .65), transparent 62%),
+      radial-gradient(1000px 620px at 76% 78%, rgba(72, 128, 255, .5), transparent 66%),
+      radial-gradient(800px 500px at 8% 90%, rgba(56, 196, 255, .38), transparent 62%),
+      linear-gradient(165deg, #3f63d8 0%, #2b41a9 36%, #1a2878 68%, #0e1855 100%);
+  }
+  .bg::after {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(circle at 55% 45%, #000 10%, transparent 78%);
+    -webkit-mask-image: radial-gradient(circle at 55% 45%, #000 10%, transparent 78%);
+  }
+  .snow {
+    position: absolute; border-radius: 50%; background: #fff; opacity: .55;
+    box-shadow: 0 0 12px rgba(255,255,255,.8); z-index: -2;
+  }
+  .glow-line {
+    position: absolute; border-radius: 50%; z-index: -2; pointer-events: none;
+    border: 1.5px solid rgba(190, 232, 255, .22);
+  }
+  .glow-line.a { width: 900px; height: 900px; left: -260px; top: -280px; }
+  .glow-line.b { width: 1100px; height: 1100px; right: -380px; top: -420px; }
+  .glow-line.c { width: 700px; height: 700px; left: 42%; bottom: -460px; }
+
+  /* ============ 顶部玩家栏 ============ */
+  .topbar {
+    position: absolute; left: 0; right: 0; top: 0; height: 96px;
+    display: flex; align-items: center; gap: 26px; padding: 0 34px;
+    background: linear-gradient(180deg, rgba(9, 22, 88, .46), rgba(9, 22, 88, 0));
+    z-index: 5;
+  }
+  .player-id { display: flex; align-items: center; gap: 13px; }
+  .avatar-frame {
+    width: 72px; height: 72px; border-radius: 20px; padding: 3px;
+    background: linear-gradient(160deg, #d9f3ff, #6d9cff 50%, #ffe27a);
+    box-shadow: 0 6px 18px rgba(4, 12, 60, .55), 0 0 22px rgba(120, 210, 255, .45);
+  }
+  .avatar-frame .av {
+    width: 100%; height: 100%; border-radius: 17px; overflow: hidden;
+    background: linear-gradient(160deg, #c7f0ff, #6aa8ff 55%, #4d5fe0);
+    border: 2px solid #fff;
+  }
+  .av svg { display: block; width: 100%; height: 100%; }
+  .pname {
+    font-size: 25px; font-weight: 900; color: #fff; letter-spacing: .02em;
+    text-shadow: 0 2px 0 rgba(12, 24, 90, .6), 0 4px 12px rgba(0, 0, 0, .4);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pname em { font-style: normal; color: #ffe27a; font-size: 14px; }
+  .rank-ribbon {
+    display: inline-flex; align-items: center; gap: 7px; margin-top: 5px;
+    padding: 3px 13px 3px 10px; border-radius: 999px; position: relative;
+    background: linear-gradient(180deg, #fff2b0, #ffbf35 55%, #f29012);
+    color: #6a3500; font-size: 13px; font-weight: 900;
+    border: 1.5px solid #fff9db;
+    box-shadow: 0 3px 0 #a85d00, 0 6px 12px rgba(0,0,0,.28), inset 0 1px 0 #fff;
+    text-shadow: 0 1px 0 #fff3bd;
+  }
+  .rank-ribbon b { font-size: 12px; letter-spacing: .08em; }
+  .rank-ribbon::before {
+    content: "♛"; font-size: 14px; color: #b25e00;
+  }
+  .currency { display: flex; align-items: center; gap: 14px; margin-left: 16px; }
+  .pill {
+    display: flex; align-items: center; gap: 9px; height: 44px; min-width: 176px;
+    padding: 0 8px 0 6px; border-radius: 999px;
+    background: linear-gradient(180deg, rgba(28, 52, 146, .72), rgba(12, 26, 88, .78));
+    border: 1.5px solid rgba(170, 220, 255, .45);
+    box-shadow: 0 4px 0 rgba(4, 10, 54, .5), inset 0 2px 0 rgba(255,255,255,.22);
+    color: #fff; font-size: 21px; font-weight: 900;
+  }
+  .pill .ico {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 21px; flex-shrink: 0;
+    background: radial-gradient(circle at 35% 28%, #fff6c0, #ffc93d 55%, #e7870e);
+    border: 1.5px solid #fff7d1; box-shadow: 0 2px 6px rgba(0,0,0,.3);
+  }
+  .pill.gem .ico {
+    background: radial-gradient(circle at 35% 28%, #e8fbff, #62d4ff 55%, #2a7be0);
+  }
+  .pill .plus {
+    width: 26px; height: 26px; margin-left: auto; border-radius: 50%;
+    display: grid; place-items: center; font-size: 18px; color: #5a3000;
+    background: linear-gradient(180deg, #fff2a8, #ffbe32);
+    border: 1px solid #fff7cf; box-shadow: 0 2px 0 #b76500;
+  }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 13px; }
+  .top-btn {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    gap: 3px; background: none; border: 0; color: #d9e8ff; cursor: pointer;
+    font: 800 11px var(--font); text-shadow: 0 1px 2px rgba(8,18,70,.5);
+  }
+  .top-btn .orb {
+    width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 21px; background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,.1));
+    border: 1.5px solid rgba(255,255,255,.5); backdrop-filter: blur(10px);
+    box-shadow: 0 4px 0 rgba(6, 14, 62, .38), inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  .top-btn .dot {
+    position: absolute; top: -2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 999px; background: linear-gradient(180deg, #ff8b9a, #ff3f57);
+    border: 1.5px solid #fff; color: #fff; font-size: 10px; font-style: normal;
+    display: grid; place-items: center; box-shadow: 0 2px 6px rgba(200, 30, 50, .5);
+  }
+
+  /* ============ 左侧活动栏 ============ */
+  .activity-rail {
+    position: absolute; left: 22px; top: 104px; bottom: 118px; width: 118px;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; z-index: 4;
+  }
+  .rail-item {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    gap: 2px; padding: 8px 4px 6px; border-radius: 20px; cursor: pointer;
+    background: linear-gradient(180deg, rgba(34, 62, 160, .42), rgba(16, 32, 104, .36));
+    border: 1.5px solid rgba(160, 214, 255, .32);
+    box-shadow: 0 4px 0 rgba(5, 12, 60, .42), inset 0 1px 0 rgba(255,255,255,.25);
+    backdrop-filter: blur(8px); text-align: center;
+  }
+  .rail-item .orb {
+    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 27px; margin-bottom: 2px;
+    box-shadow: 0 5px 10px rgba(4, 10, 54, .45), inset 0 2px 4px rgba(255,255,255,.45);
+    border: 1.5px solid rgba(255,255,255,.55);
+  }
+  .orb.o1 { background: radial-gradient(circle at 35% 28%, #ffe0a0, #ff8a3d 58%, #d34a19); }
+  .orb.o2 { background: radial-gradient(circle at 35% 28%, #f3d9ff, #b27aff 58%, #6a38d8); }
+  .orb.o3 { background: radial-gradient(circle at 35% 28%, #d9f8ff, #63c9ff 58%, #2a6fe0); }
+  .orb.o4 { background: radial-gradient(circle at 35% 28%, #fff3b0, #ffc23c 58%, #e2770c); }
+  .rail-item b { font-size: 14px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(6,14,60,.6); }
+  .rail-item span {
+    font-size: 10.5px; font-weight: 800; color: #ffe9a8; letter-spacing: .01em;
+  }
+  .rail-item span.timer {
+    background: rgba(10, 22, 86, .65); padding: 1px 7px; border-radius: 999px;
+    color: #ffe27a; border: 1px solid rgba(255,255,255,.25);
+  }
+  .rail-item .dot {
+    position: absolute; top: 4px; right: 10px; width: 11px; height: 11px; border-radius: 50%;
+    background: linear-gradient(180deg, #ff8b9a, #ff3f57); border: 1.5px solid #fff;
+    box-shadow: 0 0 8px rgba(255, 70, 90, .85);
+  }
+
+  /* ============ 中央玩法卡片 ============ */
+  .mode-grid {
+    position: absolute; left: 162px; right: 26px; top: 104px; bottom: 116px;
+    display: grid; gap: 16px;
+    grid-template-columns: 1.34fr 1fr 1fr .9fr;
+    grid-template-rows: 1fr 1fr;
+    grid-template-areas:
+      "classic lightning tsumego team"
+      "classic ai global room";
+  }
+  .mode-card {
+    position: relative; overflow: hidden; border: 0; cursor: pointer;
+    border-radius: 24px; padding: 0; text-align: center; font-family: var(--font);
+    border: 3px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 8px 0 rgba(70, 100, 190, .55), 0 20px 34px rgba(4, 10, 54, .45),
+      inset 0 2px 0 #fff;
+    transition: transform .16s ease, box-shadow .16s ease;
+  }
+  .mode-card:hover { transform: translateY(-4px) scale(1.006); }
+  .mode-card::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background:
+      radial-gradient(circle at 82% 8%, rgba(255,255,255,.65) 0, transparent 34%),
+      linear-gradient(115deg, transparent 46%, rgba(255,255,255,.38) 52%, transparent 58%);
+  }
+  .mode-card::after {
+    content: ""; position: absolute; left: 7%; right: 7%; top: 9px; height: 26px;
+    border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.5), transparent);
+    pointer-events: none;
+  }
+  .mode-card .tag {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 3; white-space: nowrap; padding: 5px 15px; border-radius: 999px;
+    background: rgba(255, 255, 255, .94); color: #1e3a9e;
+    font-size: 14px; font-weight: 900; letter-spacing: .01em;
+    border: 1.5px solid #fff;
+    box-shadow: 0 3px 0 rgba(90, 120, 200, .35), 0 6px 12px rgba(20, 40, 110, .18);
+  }
+  .mode-card h3 {
+    position: absolute; left: 0; right: 0; bottom: 42px; z-index: 3;
+    font-size: 40px; font-weight: 900; letter-spacing: .04em; line-height: 1.05;
+    color: #1d3078;
+    text-shadow: 0 2px 0 #fff, 0 4px 0 rgba(120, 150, 220, .35), 0 8px 14px rgba(30, 50, 120, .25);
+  }
+  .mode-card small {
+    position: absolute; left: 0; right: 0; bottom: 18px; z-index: 3;
+    font-size: 14px; font-weight: 800; color: #4b63a4;
+  }
+  .mode-card .art {
+    position: absolute; left: 0; right: 0; top: 44px; bottom: 104px; z-index: 2;
+    display: grid; place-items: center;
+  }
+  .mode-card .art .emoji {
+    font-size: 108px; line-height: 1; filter: drop-shadow(0 16px 12px rgba(30, 40, 100, .35));
+    transform: rotate(-6deg);
+  }
+  .mode-card.lightning .art .emoji { font-size: 118px; transform: rotate(4deg); }
+  .mode-card.tsumego .art .emoji { font-size: 112px; }
+  .mode-card.ai .art .emoji { font-size: 118px; }
+  .mode-card.global .art .emoji { font-size: 110px; }
+  .mode-card.team .art .emoji { font-size: 112px; }
+  .mode-card.room .art .emoji { font-size: 104px; }
+
+  .mode-card.classic {
+    grid-area: classic;
+    background:
+      radial-gradient(circle at 78% 14%, rgba(255, 245, 180, .85) 0, transparent 30%),
+      radial-gradient(circle at 18% 88%, rgba(120, 70, 230, .7) 0, transparent 44%),
+      linear-gradient(160deg, #89dcff 0%, #4f8cff 36%, #5b58f0 68%, #7a44e6 100%);
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 28px 26px 30px;
+  }
+  .mode-card.classic .tag { top: 20px; font-size: 15px; padding: 6px 18px; }
+  .mode-card.classic h2 {
+    position: relative; z-index: 3; font-size: 62px; font-weight: 900; color: #fff;
+    letter-spacing: .08em; line-height: 1;
+    text-shadow: 0 3px 0 #27369f, 0 8px 18px rgba(6, 14, 70, .55);
+  }
+  .mode-card.classic p {
+    position: relative; z-index: 3; margin-top: 10px; font-size: 17px; font-weight: 800;
+    color: #eaf4ff; letter-spacing: .12em; text-shadow: 0 1px 2px rgba(8, 18, 70, .55);
+  }
+  .classic-art {
+    position: absolute; left: 0; right: 0; top: 70px; bottom: 150px; z-index: 2;
+    display: grid; place-items: center;
+  }
+  .classic-art svg { width: 100%; height: 100%; overflow: visible; }
+  .star-deco { position: absolute; color: #fff5c0; text-shadow: 0 0 14px rgba(255, 230, 140, .95); z-index: 2; }
+
+  .mode-card.lightning {
+    grid-area: lightning;
+    background:
+      radial-gradient(circle at 82% 10%, rgba(255, 255, 255, .85) 0, transparent 34%),
+      linear-gradient(165deg, #fff4d6 0%, #ffd88e 48%, #ffb04d 100%);
+    box-shadow: 0 8px 0 #d88a38, 0 20px 34px rgba(80, 40, 10, .38), inset 0 2px 0 #fff;
+  }
+  .mode-card.tsumego {
+    grid-area: tsumego;
+    background:
+      radial-gradient(circle at 82% 10%, rgba(255, 255, 255, .9) 0, transparent 34%),
+      linear-gradient(165deg, #f0fffb 0%, #b5f5e6 48%, #6fdcc8 100%);
+    box-shadow: 0 8px 0 #49b6a2, 0 20px 34px rgba(10, 70, 80, .36), inset 0 2px 0 #fff;
+  }
+  .mode-card.ai {
+    grid-area: ai;
+    background:
+      radial-gradient(circle at 82% 10%, rgba(255, 255, 255, .9) 0, transparent 34%),
+      linear-gradient(165deg, #f2f6ff 0%, #c3d9ff 48%, #8fb4ff 100%);
+    box-shadow: 0 8px 0 #6d91e0, 0 20px 34px rgba(16, 34, 110, .38), inset 0 2px 0 #fff;
+  }
+  .mode-card.global {
+    grid-area: global;
+    background:
+      radial-gradient(circle at 82% 10%, rgba(255, 255, 255, .9) 0, transparent 34%),
+      linear-gradient(165deg, #fff9e6 0%, #ffe7a8 48%, #ffcc6e 100%);
+    box-shadow: 0 8px 0 #d89c3c, 0 20px 34px rgba(90, 55, 10, .36), inset 0 2px 0 #fff;
+  }
+  .mode-card.team {
+    grid-area: team;
+    background:
+      radial-gradient(circle at 82% 10%, rgba(255, 255, 255, .9) 0, transparent 34%),
+      linear-gradient(165deg, #f4fbff 0%, #cfeeff 48%, #9bd2ff 100%);
+    box-shadow: 0 8px 0 #6aa8e0, 0 20px 34px rgba(12, 42, 100, .38), inset 0 2px 0 #fff;
+  }
+  .mode-card.room {
+    grid-area: room;
+    background:
+      radial-gradient(circle at 82% 10%, rgba(255, 255, 255, .85) 0, transparent 34%),
+      linear-gradient(165deg, #f0ecff 0%, #cbc2ff 48%, #9f92ff 100%);
+    box-shadow: 0 8px 0 #7668d8, 0 20px 34px rgba(24, 16, 100, .38), inset 0 2px 0 #fff;
+  }
+  .mode-card.team h3, .mode-card.room h3 { font-size: 38px; }
+  .mode-card.team small, .mode-card.room small { bottom: 16px; }
+
+  /* ============ 底部导航 ============ */
+  .bottombar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 108px; z-index: 6;
+    display: flex; align-items: center; padding: 0 30px 8px 26px; gap: 16px;
+    background: linear-gradient(180deg, rgba(8, 18, 74, 0), rgba(7, 15, 64, .78) 42%, rgba(5, 12, 54, .94));
+  }
+  .chat-chip {
+    align-self: flex-start; margin-top: 14px; padding: 6px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; color: #dbe9ff;
+    background: rgba(14, 28, 96, .7); border: 1px solid rgba(150, 200, 255, .35);
+    white-space: nowrap;
+  }
+  .bottom-nav { display: flex; align-items: center; gap: 6px; margin-left: 16px; }
+  .bottom-nav button {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    width: 92px; padding: 6px 0 4px; background: none; border: 0; cursor: pointer;
+    color: #a9bde8; font: 800 12px var(--font); text-shadow: 0 1px 2px rgba(4,10,50,.6);
+  }
+  .bottom-nav .bico {
+    width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center;
+    font-size: 22px; background: rgba(255,255,255,.1);
+    border: 1.5px solid rgba(255,255,255,.25);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .bottom-nav button.active { color: #fff; }
+  .bottom-nav button.active .bico {
+    background: linear-gradient(180deg, #fff2b0, #ffc23c 55%, #ff9a1f);
+    border-color: #fff7d1; color: #5a3000;
+    box-shadow: 0 0 18px rgba(255, 200, 70, .65), 0 4px 0 #b76500;
+    transform: translateY(-3px);
+  }
+  .bottom-nav .ndot {
+    position: absolute; top: 0; right: 16px; width: 10px; height: 10px; border-radius: 50%;
+    background: linear-gradient(180deg, #ff8b9a, #ff3f57); border: 1.5px solid #fff;
+    box-shadow: 0 0 8px rgba(255,70,90,.85);
+  }
+  .quick-start {
+    margin-left: auto; position: relative; display: flex; align-items: center; gap: 18px;
+    height: 68px; padding: 0 26px 0 30px; border-radius: 22px; cursor: pointer;
+    background: linear-gradient(180deg, #fff7c2 0%, #ffe06a 30%, #ffb52e 72%, #f29012 100%);
+    border: 2.5px solid #fffbe0; border-bottom: 6px solid #b76500;
+    box-shadow: 0 10px 26px rgba(255, 150, 20, .45), inset 0 2px 0 #fffde8,
+      0 0 0 4px rgba(255, 220, 120, .25);
+    font-family: var(--font); color: #5a3000; text-align: left;
+  }
+  .quick-start small {
+    display: block; font-size: 12px; font-weight: 800; color: #8a5200; letter-spacing: .04em;
+  }
+  .quick-start b {
+    display: block; font-size: 28px; font-weight: 900; letter-spacing: .06em;
+    color: #4e2900; text-shadow: 0 1.5px 0 #fff5c4;
+  }
+  .quick-start .qgo {
+    width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(180deg, #fff3b0, #ffbe32); border: 1.5px solid #fff7cf;
+    box-shadow: inset 0 1px 0 #fff, 0 3px 0 #b76500; font-size: 22px; color: #6a3500;
+  }
+
+  /* ============ 玩家资料（图二） ============ */
+  .screen.profile .bg {
+    background:
+      radial-gradient(900px 520px at 18% 10%, rgba(110, 200, 255, .6), transparent 60%),
+      radial-gradient(900px 520px at 85% 12%, rgba(160, 140, 255, .55), transparent 62%),
+      linear-gradient(165deg, #324fbe 0%, #22338f 40%, #131e60 100%);
+  }
+  .screen.profile .bg::before {
+    content: ""; position: absolute; inset: 0; backdrop-filter: blur(2px);
+    background: rgba(6, 14, 58, .35);
+  }
+  .profile-title {
+    position: absolute; top: 22px; left: 96px; z-index: 4; display: flex; align-items: center; gap: 12px;
+    font-size: 36px; font-weight: 900; color: #fff2c4; letter-spacing: .06em;
+    text-shadow: 0 3px 0 #8a5200, 0 6px 14px rgba(0, 0, 0, .45);
+  }
+  .profile-title .clover { font-size: 44px; filter: drop-shadow(0 5px 5px rgba(90, 50, 0, .35)); transform: rotate(-12deg); }
+  .profile-panel {
+    position: absolute; left: 88px; right: 88px; top: 82px; bottom: 34px; z-index: 3;
+    display: flex; border-radius: 26px; overflow: hidden;
+    background:
+      radial-gradient(circle at 88% 0, rgba(255, 255, 255, .85) 0, transparent 34%),
+      linear-gradient(160deg, #f6fbff 0%, #e2f1ff 42%, #c9e3ff 100%);
+    border: 3px solid rgba(255, 255, 255, .95);
+    box-shadow: 0 10px 0 rgba(120, 155, 225, .55), 0 30px 60px rgba(4, 10, 54, .55);
+    color: var(--ink);
+  }
+  .profile-tabs {
+    width: 152px; flex-shrink: 0; padding: 26px 14px 20px; display: flex; flex-direction: column; gap: 8px;
+    background: linear-gradient(180deg, rgba(190, 220, 255, .55), rgba(150, 195, 250, .35));
+    border-right: 2px solid rgba(255, 255, 255, .75);
+  }
+  .profile-tabs button {
+    border: 0; cursor: pointer; border-radius: 14px; padding: 14px 8px;
+    font: 900 17px var(--font); color: #3f5a9c; background: transparent; letter-spacing: .12em;
+  }
+  .profile-tabs button.active {
+    color: #1d3a9c; background: linear-gradient(180deg, #ffffff, #d7eaff);
+    border: 2px solid #fff; box-shadow: 0 4px 0 #9fbbe8, 0 6px 14px rgba(20, 50, 120, .16);
+  }
+  .profile-tabs .tfoot {
+    margin-top: auto; text-align: center; font-size: 11px; font-weight: 800; color: #6a82b8;
+  }
+  .profile-tabs .tfoot span {
+    display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.6);
+    border: 1px solid #fff;
+  }
+  .profile-main { flex: 1; min-width: 0; padding: 20px 26px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .p-head { display: flex; align-items: center; gap: 16px; }
+  .p-head .avatar-xl {
+    width: 86px; height: 86px; border-radius: 22px; overflow: hidden; flex-shrink: 0;
+    border: 3px solid #fff; box-shadow: 0 0 0 3px #8fb4ee, 0 8px 16px rgba(20, 40, 100, .25);
+    background: linear-gradient(160deg, #c7f0ff, #6aa8ff 55%, #4d5fe0);
+  }
+  .p-head .avatar-xl svg { display: block; width: 100%; height: 100%; }
+  .p-head .ph-info { min-width: 0; }
+  .p-head .ph-name { display: flex; align-items: center; gap: 10px; font-size: 25px; font-weight: 900; color: #1c2e6b; }
+  .ph-name .ttag {
+    font-size: 11px; font-weight: 900; padding: 3px 9px; border-radius: 999px; color: #6b3600;
+    background: linear-gradient(180deg, #fff5c0, #ffcf4c); border: 1.5px solid #fff;
+    box-shadow: 0 2px 0 #c88a1e;
+  }
+  .ph-tags { display: flex; gap: 8px; margin-top: 7px; }
+  .ph-tags span {
+    padding: 4px 11px; border-radius: 8px; font-size: 12px; font-weight: 900; color: #fff;
+    box-shadow: 0 2px 0 rgba(0,0,0,.18);
+  }
+  .ph-tags .t1 { background: linear-gradient(180deg, #73c3ff, #357cff); }
+  .ph-tags .t2 { background: linear-gradient(180deg, #5fe0a8, #1fb27c); }
+  .ph-sub { display: flex; align-items: center; gap: 24px; margin-top: 8px; font-size: 14px; font-weight: 800; color: #4d68a8; }
+  .ph-sub b { color: #c26a08; font-size: 17px; }
+  .ph-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .ph-days {
+    padding: 8px 16px; border-radius: 14px; font-size: 13px; font-weight: 800; color: #3b5698;
+    background: rgba(255, 255, 255, .66); border: 1.5px solid #fff; box-shadow: 0 3px 0 #b9d0f0;
+  }
+  .ph-days b { color: #1c2e6b; font-size: 16px; }
+  .like-badge {
+    display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 12px; font-weight: 900;
+    color: #7a4a00;
+  }
+  .like-badge .hand {
+    width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 22px;
+    background: radial-gradient(circle at 35% 28%, #fff8d8, #ffd35c 58%, #e89518);
+    border: 2px solid #fff; box-shadow: 0 4px 0 #b76500, 0 6px 12px rgba(100, 60, 0, .25);
+  }
+  .sheet-close {
+    width: 40px; height: 40px; border-radius: 50%; border: 2px solid #fff; cursor: pointer;
+    background: linear-gradient(180deg, #ffffff, #cfe4ff); color: #2b50b8; font-size: 20px; font-weight: 900;
+    box-shadow: 0 4px 0 #9dbbe8; align-self: flex-start;
+  }
+  .p-body { display: grid; grid-template-columns: 330px 1fr; gap: 16px; flex: 1; min-height: 0; }
+  .rank-card {
+    position: relative; overflow: hidden; border-radius: 22px; padding: 10px 14px 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background:
+      radial-gradient(circle at 50% 28%, rgba(180, 230, 255, .85) 0, transparent 52%),
+      linear-gradient(165deg, #f2fbff 0%, #cdebff 55%, #a5d2ff 100%);
+    border: 2.5px solid #fff;
+    box-shadow: 0 5px 0 #8fb0e4, 0 12px 24px rgba(20, 50, 120, .18), inset 0 2px 0 #fff;
+  }
+  .rank-card .halo {
+    position: absolute; width: 320px; height: 320px; border-radius: 50%;
+    border: 2px solid rgba(120, 185, 255, .35); top: 10px; left: 50%; transform: translateX(-50%);
+    box-shadow: 0 0 0 18px rgba(140, 205, 255, .15), 0 0 46px rgba(120, 200, 255, .55);
+  }
+  .rank-card .halo::before, .rank-card .halo::after {
+    content: "✦"; position: absolute; color: #fff; font-size: 20px; text-shadow: 0 0 12px #9fe0ff;
+  }
+  .rank-card .halo::before { top: 30px; left: 22px; }
+  .rank-card .halo::after { bottom: 40px; right: 18px; font-size: 15px; }
+  .rank-emblem { width: 236px; height: 236px; position: relative; z-index: 1; margin-top: -4px; }
+  .rank-emblem svg { width: 100%; height: 100%; overflow: visible; }
+  .rank-name {
+    position: relative; z-index: 1; text-align: center; margin-top: -8px;
+  }
+  .rank-name h3 {
+    font-size: 30px; font-weight: 900; color: #c26200; letter-spacing: .08em; line-height: 1.1;
+    text-shadow: 0 2px 0 #fff, 0 4px 8px rgba(150, 90, 0, .25);
+  }
+  .rank-name .pts {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 4px;
+    padding: 4px 14px; border-radius: 999px; font-size: 14px; font-weight: 900; color: #7a4a00;
+    background: linear-gradient(180deg, #fff7cf, #ffe08a); border: 1.5px solid #fff;
+    box-shadow: 0 2px 0 #d6a23c;
+  }
+  .rank-prog { width: 86%; height: 11px; margin-top: 7px; border-radius: 999px; background: rgba(255,255,255,.75); box-shadow: inset 0 2px 3px rgba(30,60,140,.22); position: relative; z-index: 1; }
+  .rank-prog i { display: block; height: 100%; width: 72%; border-radius: 999px; background: linear-gradient(90deg, #ffd54a, #ff9a1f); box-shadow: inset 0 2px 0 rgba(255,255,255,.6); }
+  .rank-share {
+    position: absolute; right: 14px; bottom: 16px; width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 19px; cursor: pointer;
+    background: linear-gradient(180deg, #7bd8ff, #3d82ff); border: 2px solid #fff; color: #fff;
+    box-shadow: 0 4px 0 #1c45a8, 0 6px 12px rgba(20, 60, 160, .28);
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start;
+  }
+  .stat-card {
+    display: flex; align-items: center; gap: 11px; padding: 10px 14px; border-radius: 16px;
+    background: linear-gradient(165deg, rgba(255, 255, 255, .92), rgba(224, 241, 255, .82));
+    border: 2px solid #fff; box-shadow: 0 4px 0 #b3cdee, inset 0 1px 0 #fff;
+    min-width: 0;
+  }
+  .stat-card .sico {
+    width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; flex-shrink: 0;
+    background: linear-gradient(180deg, #eaf5ff, #c3e1ff); border: 1.5px solid #fff;
+    box-shadow: 0 3px 0 #9dbbe8, inset 0 1px 0 #fff;
+  }
+  .stat-card .smeta { min-width: 0; }
+  .stat-card small { display: block; font-size: 11px; font-weight: 800; color: #5f78b0; margin: 0; white-space: nowrap; }
+  .stat-card b { display: block; font-size: 20px; font-weight: 900; color: #1c2e6b; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stat-card b em {
+    font-style: normal; font-size: 11px; color: #1a7a5f; background: #d6f5e8; padding: 2px 7px;
+    border-radius: 999px; vertical-align: middle; margin-left: 4px;
+  }
+  .stat-card.gold b { color: #b36a08; }
+  .stat-card.wide { grid-column: 1 / -1; }
+  .p-lower { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; min-height: 180px; flex: 1; }
+  .lower-panel {
+    border-radius: 20px; padding: 12px 16px 10px; min-width: 0; display: flex; flex-direction: column;
+    background: linear-gradient(165deg, rgba(255, 255, 255, .72), rgba(216, 236, 255, .62));
+    border: 2px solid #fff; box-shadow: 0 4px 0 #b3cdee, inset 0 1px 0 #fff;
+  }
+  .lower-panel h4 {
+    display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px;
+    font-size: 15px; font-weight: 900; color: #1c2e6b;
+  }
+  .lower-panel h4 span { font-size: 12px; color: #8a5200; background: #fff0c4; padding: 2px 9px; border-radius: 999px; border: 1px solid #fff; }
+  .medal-row { display: flex; gap: 8px; flex: 1; align-items: center; }
+  .mini-medal {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 4px 7px; border-radius: 16px; text-align: center;
+    background: linear-gradient(160deg, #fff9e4, #ffe19a 58%, #efbf58);
+    border: 2px solid #fff; box-shadow: 0 3px 0 #c99a3e, 0 6px 12px rgba(120, 80, 10, .16);
+  }
+  .mini-medal.blue {
+    background: linear-gradient(160deg, #eefaff, #b9efff 58%, #73c9ff);
+    box-shadow: 0 3px 0 #4f9ad8, 0 6px 12px rgba(10, 50, 110, .16);
+  }
+  .mini-medal .mico {
+    width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 22px;
+    background: radial-gradient(circle at 35% 28%, #fff8d6, #ffd05a 58%, #e28e12);
+    box-shadow: 0 0 0 2px #fff5cc, 0 3px 6px rgba(80, 50, 0, .3);
+  }
+  .mini-medal.blue .mico {
+    background: radial-gradient(circle at 35% 28%, #ffffff, #b9edff 58%, #4aa6e8);
+    box-shadow: 0 0 0 2px #e0f6ff, 0 3px 6px rgba(20, 60, 110, .3);
+  }
+  .mini-medal b { font-size: 11.5px; font-weight: 900; color: #6b4a12; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .mini-medal.blue b { color: #1a3f86; }
+  .record-row {
+    display: flex; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1.5px dashed #c9dcf5;
+    font-size: 13px; font-weight: 800; color: #33477f;
+  }
+  .record-row:last-child { border-bottom: 0; }
+  .res-tag {
+    width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center;
+    font-size: 13px; font-weight: 900; color: #fff; flex-shrink: 0;
+  }
+  .res-tag.win { background: linear-gradient(180deg, #5fe0a8, #1fa878); box-shadow: 0 2px 0 #0d7a57; }
+  .res-tag.lose { background: linear-gradient(180deg, #ff9ba8, #e8576c); box-shadow: 0 2px 0 #b5384c; }
+  .record-row .rr-main { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .record-row .rr-main b { color: #1c2e6b; }
+  .record-row .rr-score { font-weight: 900; color: #1c2e6b; font-variant-numeric: tabular-nums; }
+  .record-row .rr-delta { min-width: 42px; text-align: right; font-weight: 900; }
+  .rr-delta.up { color: #1a8a63; }
+  .rr-delta.down { color: #d64a61; }
+  .record-row small { color: #7b93c4; font-size: 11px; font-weight: 700; }
+  .p-foot {
+    display: flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 800; color: #4d68a8;
+    padding-top: 6px; border-top: 2px dashed #c9dcf5;
+  }
+  .p-foot button {
+    display: inline-flex; align-items: center; gap: 4px; border: 0; cursor: pointer;
+    padding: 4px 12px; border-radius: 999px; font: 900 12px var(--font); color: #24479c;
+    background: linear-gradient(180deg, #fff, #d7eaff); border: 1.5px solid #fff; box-shadow: 0 2px 0 #9dbbe8;
+  }
+  .p-foot .spacer { flex: 1; }
+  .p-foot .star-tag { color: #b36a08; background: #fff2c8; padding: 4px 10px; border-radius: 999px; border: 1px solid #fff; }
+
+  /* 压暗的顶部 HUD（资料页背景） */
+  .dim-top {
+    position: absolute; left: 0; right: 0; top: 0; height: 86px; z-index: 2; opacity: .18; filter: blur(2px); pointer-events: none;
+    display: flex; align-items: center; gap: 24px; padding: 0 30px;
+    background: linear-gradient(180deg, rgba(8, 18, 78, .7), rgba(8, 18, 78, .1));
+  }
+  .dim-top .avatar-frame { width: 58px; height: 58px; border-radius: 16px; }
+  .dim-top .pname { font-size: 20px; }
+  .dim-top .pill { height: 38px; min-width: 150px; font-size: 17px; }
+  .dim-top .pill .ico { width: 28px; height: 28px; font-size: 17px; }
+  .dim-top .top-actions { gap: 10px; }
+  .dim-top .top-btn .orb { width: 38px; height: 38px; font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button data-screen="both" class="on">双屏预览</button>
+  <button data-screen="lobby">游戏大厅</button>
+  <button data-screen="profile">玩家资料</button>
+</div>
+
+<!-- ================= 界面一：游戏大厅 ================= -->
+<section class="screen lobby" id="lobby">
+  <div class="bg"></div>
+  <div class="glow-line a"></div><div class="glow-line b"></div><div class="glow-line c"></div>
+  <span class="snow" style="left:8%;top:18%;width:5px;height:5px"></span>
+  <span class="snow" style="left:20%;top:72%;width:4px;height:4px"></span>
+  <span class="snow" style="left:47%;top:8%;width:4px;height:4px"></span>
+  <span class="snow" style="left:66%;top:14%;width:6px;height:6px"></span>
+  <span class="snow" style="left:84%;top:28%;width:4px;height:4px"></span>
+  <span class="snow" style="left:78%;top:84%;width:5px;height:5px"></span>
+  <span class="snow" style="left:38%;top:92%;width:4px;height:4px"></span>
+
+  <header class="topbar">
+    <div class="player-id">
+      <div class="avatar-frame">
+        <div class="av">
+          <svg viewBox="0 0 120 120" aria-label="虚拟棋士头像">
+            <defs>
+              <radialGradient id="skinA" cx="38%" cy="30%" r="80%"><stop stop-color="#ffe9d6"/><stop offset=".7" stop-color="#ffd2b4"/><stop offset="1" stop-color="#f0b092"/></radialGradient>
+              <linearGradient id="hairA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3c4a86"/><stop offset=".55" stop-color="#1f2a58"/><stop offset="1" stop-color="#10173c"/></linearGradient>
+              <linearGradient id="robeA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eaf8ff"/><stop offset=".55" stop-color="#8fd2ff"/><stop offset="1" stop-color="#3e7ae8"/></linearGradient>
+              <linearGradient id="goldA" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff5b8"/><stop offset=".5" stop-color="#ffc93d"/><stop offset="1" stop-color="#e2870e"/></linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="66" fill="#8fd8ff" opacity=".25"/>
+            <circle cx="24" cy="28" r="3" fill="#fff" opacity=".8"/><circle cx="98" cy="34" r="2.4" fill="#fff" opacity=".7"/><circle cx="96" cy="86" r="2" fill="#fff" opacity=".6"/>
+            <path d="M14 126 Q16 88 60 86 Q104 88 106 126 Z" fill="url(#robeA)"/>
+            <path d="M42 88 L60 108 L78 88 L72 84 L60 96 L48 84 Z" fill="#fff" opacity=".92"/>
+            <path d="M60 96 L56 126 L64 126 Z" fill="url(#goldA)"/>
+            <circle cx="60" cy="52" r="31" fill="url(#skinA)"/>
+            <path d="M27 55 Q22 18 60 15 Q99 16 93 56 Q86 38 77 31 Q63 42 40 33 Q31 40 27 55 Z" fill="url(#hairA)"/>
+            <circle cx="60" cy="14" r="11" fill="url(#hairA)"/>
+            <rect x="40" y="10" width="40" height="5" rx="2.5" fill="url(#goldA)" transform="rotate(-12 60 12)"/>
+            <ellipse cx="48" cy="54" rx="5" ry="6.6" fill="#1a2758"/><ellipse cx="72" cy="54" rx="5" ry="6.6" fill="#1a2758"/>
+            <circle cx="49.5" cy="51.6" r="1.8" fill="#fff"/><circle cx="73.5" cy="51.6" r="1.8" fill="#fff"/>
+            <circle cx="38" cy="62" r="5" fill="#ff9bb0" opacity=".45"/><circle cx="82" cy="62" r="5" fill="#ff9bb0" opacity=".45"/>
+            <path d="M54 66 Q60 71 66 66" fill="none" stroke="#b65a4a" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="96" cy="98" r="15" fill="#1c2340"/><circle cx="91" cy="93" r="5" fill="#7b8bb4" opacity=".8"/><circle cx="96" cy="98" r="15" fill="none" stroke="#fff" stroke-width="2"/>
+          </svg>
+        </div>
+      </div>
+      <div>
+        <div class="pname">弈墨 <em>✦</em></div>
+        <div class="rank-ribbon"><span>九段</span><b>棋圣</b></div>
+      </div>
+    </div>
+    <div class="currency">
+      <div class="pill"><span class="ico">🪙</span><b>1.28万</b><span class="plus">+</span></div>
+      <div class="pill gem"><span class="ico">💎</span><b>320</b><span class="plus">+</span></div>
+    </div>
+    <div class="top-actions">
+      <button class="top-btn"><span class="orb">🎁</span>邀新有礼</button>
+      <button class="top-btn"><span class="orb">✉️</span>邮件<i class="dot">3</i></button>
+      <button class="top-btn"><span class="orb">🏆</span>赛事</button>
+      <button class="top-btn"><span class="orb">🎧</span>客服</button>
+      <button class="top-btn"><span class="orb">⚙️</span>设置</button>
+    </div>
+  </header>
+
+  <aside class="activity-rail">
+    <div class="rail-item"><span class="dot"></span><div class="orb o1">🎁</div><b>每日礼包</b><span>免费领豆</span></div>
+    <div class="rail-item"><div class="orb o2">🎫</div><b>独家福利</b><span>限时放送</span></div>
+    <div class="rail-item"><div class="orb o3">🎖️</div><b>通行证</b><span class="timer">12天11时</span></div>
+    <div class="rail-item"><span class="dot"></span><div class="orb o4">🏮</div><b>棋韵醉月</b><span>免费一抽</span></div>
+  </aside>
+
+  <main class="mode-grid">
+    <button class="mode-card classic">
+      <span class="tag">✦ 公平对弈 · 段位升降 ✦</span>
+      <div class="classic-art">
+        <svg viewBox="0 0 420 470" aria-hidden="true">
+          <defs>
+            <radialGradient id="haloC" cx="50%" cy="42%" r="55%"><stop stop-color="#fff3b0" stop-opacity=".85"/><stop offset=".55" stop-color="#9fe0ff" stop-opacity=".35"/><stop offset="1" stop-color="#9fe0ff" stop-opacity="0"/></radialGradient>
+            <linearGradient id="boardC" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe9b8"/><stop offset=".5" stop-color="#edb96b"/><stop offset="1" stop-color="#c6873f"/></linearGradient>
+            <linearGradient id="goldC" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff8c4"/><stop offset=".45" stop-color="#ffd04a"/><stop offset="1" stop-color="#e28a10"/></linearGradient>
+            <radialGradient id="blackC" cx="35%" cy="28%" r="80%"><stop stop-color="#93a4cc"/><stop offset=".35" stop-color="#2a3568"/><stop offset="1" stop-color="#0b1138"/></radialGradient>
+            <radialGradient id="whiteC" cx="35%" cy="28%" r="80%"><stop stop-color="#ffffff"/><stop offset=".6" stop-color="#e8f1ff"/><stop offset="1" stop-color="#9fb3e0"/></radialGradient>
+          </defs>
+          <circle cx="210" cy="205" r="195" fill="url(#haloC)"/>
+          <!-- 虚拟棋士 -->
+          <g transform="translate(210 170)">
+            <ellipse cx="0" cy="112" rx="76" ry="16" fill="#0c1860" opacity=".35"/>
+            <path d="M-64 110 Q-58 54 0 52 Q58 54 64 110 Z" fill="#f4fbff"/>
+            <path d="M-64 110 Q-58 54 0 52 Q58 54 64 110 Z" fill="url(#robeA)" opacity=".55"/>
+            <path d="M-22 58 L0 82 L22 58 L12 52 L0 66 L-12 52 Z" fill="#fff"/>
+            <circle cx="0" cy="4" r="46" fill="url(#skinA)"/>
+            <path d="M-48 8 Q-52 -44 0 -48 Q52 -44 48 8 Q40 -16 26 -24 Q8 -8 -24 -20 Q-38 -12 -48 8 Z" fill="url(#hairA)"/>
+            <circle cx="0" cy="-46" r="16" fill="url(#hairA)"/>
+            <rect x="-26" y="-52" width="52" height="7" rx="3.5" fill="url(#goldA)" transform="rotate(-10 0 -48)"/>
+            <ellipse cx="-18" cy="4" rx="6.5" ry="8" fill="#18265a"/><ellipse cx="18" cy="4" rx="6.5" ry="8" fill="#18265a"/>
+            <circle cx="-16" cy="1" r="2.2" fill="#fff"/><circle cx="20" cy="1" r="2.2" fill="#fff"/>
+            <circle cx="-32" cy="18" r="7" fill="#ff9db0" opacity=".45"/><circle cx="32" cy="18" r="7" fill="#ff9db0" opacity=".45"/>
+            <path d="M-8 22 Q0 29 8 22" fill="none" stroke="#b65a4a" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="52" cy="40" r="18" fill="url(#blackC)" stroke="#fff" stroke-width="2.5"/>
+          </g>
+          <!-- 立体棋盘 -->
+          <g transform="translate(210 362)">
+            <polygon points="-150,-44 150,-44 184,52 -184,52" fill="url(#boardC)" stroke="#fff6dc" stroke-width="5" stroke-linejoin="round"/>
+            <polygon points="-150,-44 150,-44 184,52 -184,52" fill="none" stroke="#b8742a" stroke-width="2" opacity=".6"/>
+            <g stroke="#7b4a1c" stroke-width="2" opacity=".72">
+              <line x1="-118" y1="-28" x2="118" y2="-28"/><line x1="-132" y1="-12" x2="132" y2="-12"/>
+              <line x1="-146" y1="4" x2="146" y2="4"/><line x1="-160" y1="20" x2="160" y2="20"/>
+              <line x1="-174" y1="36" x2="174" y2="36"/>
+              <line x1="-96" y1="-40" x2="-120" y2="48"/><line x1="-52" y1="-40" x2="-64" y2="48"/>
+              <line x1="-8" y1="-40" x2="-10" y2="48"/><line x1="36" y1="-40" x2="44" y2="48"/>
+              <line x1="80" y1="-40" x2="96" y2="48"/>
+            </g>
+            <ellipse cx="-94" cy="2" rx="19" ry="12" fill="url(#blackC)" stroke="#fff" stroke-width="1.5"/>
+            <ellipse cx="-52" cy="22" rx="19" ry="12" fill="url(#whiteC)" stroke="#fff" stroke-width="1.5"/>
+            <ellipse cx="-8" cy="2" rx="19" ry="12" fill="url(#blackC)" stroke="#fff" stroke-width="1.5"/>
+            <ellipse cx="42" cy="-18" rx="19" ry="12" fill="url(#whiteC)" stroke="#fff" stroke-width="1.5"/>
+            <ellipse cx="86" cy="14" rx="19" ry="12" fill="url(#blackC)" stroke="#fff" stroke-width="1.5"/>
+            <ellipse cx="120" cy="34" rx="16" ry="10" fill="url(#whiteC)" stroke="#fff" stroke-width="1.5"/>
+          </g>
+          <!-- 皇冠 -->
+          <g transform="translate(310 96) rotate(14)">
+            <path d="M-30 16 L-36 -12 L-16 2 L0 -22 L16 2 L36 -12 L30 16 Z" fill="url(#goldC)" stroke="#fff8d0" stroke-width="2.5" stroke-linejoin="round"/>
+            <rect x="-30" y="16" width="60" height="9" rx="4.5" fill="url(#goldC)" stroke="#fff8d0" stroke-width="2"/>
+            <circle cx="-36" cy="-12" r="5" fill="#fff4b8"/><circle cx="0" cy="-22" r="6" fill="#fff4b8"/><circle cx="36" cy="-12" r="5" fill="#fff4b8"/>
+          </g>
+          <text x="52" y="96" font-size="24" fill="#fff6c4" opacity=".95">✦</text>
+          <text x="356" y="210" font-size="18" fill="#fff6c4" opacity=".9">✧</text>
+          <text x="76" y="270" font-size="15" fill="#fff6c4" opacity=".8">✦</text>
+        </svg>
+      </div>
+      <h2>经典竞技</h2>
+      <p>天元对弈 · 九段巅峰场</p>
+    </button>
+
+    <button class="mode-card lightning">
+      <span class="tag">60秒快棋 · 赢现金红包</span>
+      <div class="art"><span class="emoji">⚡</span></div>
+      <h3>闪电对决</h3>
+      <small>极速落子 · 分秒必争</small>
+    </button>
+
+    <button class="mode-card tsumego">
+      <span class="tag">全新残局玩法等你挑战</span>
+      <div class="art"><span class="emoji">💠</span></div>
+      <h3>死活挑战</h3>
+      <small>一子定乾坤</small>
+    </button>
+
+    <button class="mode-card team">
+      <span class="tag">好友双人联机</span>
+      <div class="art"><span class="emoji">🤝</span></div>
+      <h3>组队</h3>
+      <small>同心协作 · 双倍乐趣</small>
+    </button>
+
+    <button class="mode-card ai">
+      <span class="tag">独家 AI 棋士 · 24h 在线</span>
+      <div class="art"><span class="emoji">🤖</span></div>
+      <h3>AI棋士</h3>
+      <small>60 位棋士 · 等你来战</small>
+    </button>
+
+    <button class="mode-card global">
+      <span class="tag">全球赛事 · 赢限定称号</span>
+      <div class="art"><span class="emoji">🏆</span></div>
+      <h3>全球赛事</h3>
+      <small>八荒争霸 · 谁主沉浮</small>
+    </button>
+
+    <button class="mode-card room">
+      <span class="tag">私密对局房间</span>
+      <div class="art"><span class="emoji">🏯</span></div>
+      <h3>私人房</h3>
+      <small>以棋会友 · 自定义规则</small>
+    </button>
+  </main>
+
+  <footer class="bottombar">
+    <div class="chat-chip">💬 点击开始聊天</div>
+    <nav class="bottom-nav">
+      <button class="active"><span class="bico">⚔️</span>竞技</button>
+      <button><span class="bico">🎯</span>挑战</button>
+      <button><span class="bico">🏆</span>赛事</button>
+      <button><span class="bico">📜</span>任务<i class="ndot"></i></button>
+      <button><span class="bico">📊</span>排行</button>
+      <button><span class="bico">🛍️</span>商城</button>
+      <button><span class="bico">⋯</span>更多</button>
+    </nav>
+    <button class="quick-start">
+      <span><small>经典 · 九段场</small><b>快速开始</b></span>
+      <span class="qgo">▶</span>
+    </button>
+  </footer>
+</section>
+
+<!-- ================= 界面二：玩家资料 ================= -->
+<section class="screen profile" id="profile">
+  <div class="bg"></div>
+  <div class="glow-line a"></div><div class="glow-line b"></div>
+  <span class="snow" style="left:10%;top:30%;width:5px;height:5px"></span>
+  <span class="snow" style="left:78%;top:22%;width:4px;height:4px"></span>
+  <span class="snow" style="left:90%;top:70%;width:5px;height:5px"></span>
+
+  <div class="dim-top">
+    <div class="player-id">
+      <div class="avatar-frame">
+        <div class="av">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="52" r="31" fill="url(#skinA)"/>
+            <path d="M27 55 Q22 18 60 15 Q99 16 93 56 Q86 38 77 31 Q63 42 40 33 Q31 40 27 55 Z" fill="url(#hairA)"/>
+            <ellipse cx="48" cy="54" rx="5" ry="6.6" fill="#1a2758"/><ellipse cx="72" cy="54" rx="5" ry="6.6" fill="#1a2758"/>
+            <path d="M54 66 Q60 71 66 66" fill="none" stroke="#b65a4a" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <div><div class="pname">弈墨</div><div class="rank-ribbon"><span>九段</span><b>棋圣</b></div></div>
+    </div>
+    <div class="currency">
+      <div class="pill"><span class="ico">🪙</span><b>1.28万</b><span class="plus">+</span></div>
+      <div class="pill gem"><span class="ico">💎</span><b>320</b><span class="plus">+</span></div>
+    </div>
+    <div class="top-actions">
+      <button class="top-btn"><span class="orb">🎁</span>邀新有礼</button>
+      <button class="top-btn"><span class="orb">✉️</span>邮件</button>
+      <button class="top-btn"><span class="orb">⚙️</span>设置</button>
+    </div>
+  </div>
+
+  <div class="profile-title"><span class="clover">🍀</span> 玩家信息 <span style="font-size:24px">✦</span></div>
+
+  <div class="profile-panel">
+    <aside class="profile-tabs">
+      <button class="active">资料</button>
+      <button>战绩</button>
+      <button>成就</button>
+      <button>棋谱</button>
+      <div class="tfoot"><span>已实名认证</span></div>
+    </aside>
+
+    <div class="profile-main">
+      <div class="p-head">
+        <div class="avatar-xl">
+          <svg viewBox="0 0 120 120" aria-label="弈墨头像">
+            <defs>
+              <radialGradient id="skinB" cx="38%" cy="30%" r="80%"><stop stop-color="#ffe9d6"/><stop offset=".7" stop-color="#ffd2b4"/><stop offset="1" stop-color="#f0b092"/></radialGradient>
+              <linearGradient id="hairB" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3c4a86"/><stop offset=".55" stop-color="#1f2a58"/><stop offset="1" stop-color="#10173c"/></linearGradient>
+              <linearGradient id="robeB" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eaf8ff"/><stop offset=".55" stop-color="#8fd2ff"/><stop offset="1" stop-color="#3e7ae8"/></linearGradient>
+              <linearGradient id="goldB" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff5b8"/><stop offset=".5" stop-color="#ffc93d"/><stop offset="1" stop-color="#e2870e"/></linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="70" fill="#8fd8ff" opacity=".25"/>
+            <circle cx="22" cy="26" r="3" fill="#fff" opacity=".8"/><circle cx="99" cy="32" r="2.4" fill="#fff" opacity=".7"/>
+            <path d="M12 128 Q14 88 60 86 Q106 88 108 128 Z" fill="url(#robeB)"/>
+            <path d="M42 88 L60 108 L78 88 L72 84 L60 96 L48 84 Z" fill="#fff" opacity=".92"/>
+            <path d="M60 96 L56 128 L64 128 Z" fill="url(#goldB)"/>
+            <circle cx="60" cy="52" r="31" fill="url(#skinB)"/>
+            <path d="M27 55 Q22 18 60 15 Q99 16 93 56 Q86 38 77 31 Q63 42 40 33 Q31 40 27 55 Z" fill="url(#hairB)"/>
+            <circle cx="60" cy="14" r="11" fill="url(#hairB)"/>
+            <rect x="40" y="10" width="40" height="5" rx="2.5" fill="url(#goldB)" transform="rotate(-12 60 12)"/>
+            <ellipse cx="48" cy="54" rx="5" ry="6.6" fill="#1a2758"/><ellipse cx="72" cy="54" rx="5" ry="6.6" fill="#1a2758"/>
+            <circle cx="49.5" cy="51.6" r="1.8" fill="#fff"/><circle cx="73.5" cy="51.6" r="1.8" fill="#fff"/>
+            <circle cx="38" cy="62" r="5" fill="#ff9bb0" opacity=".45"/><circle cx="82" cy="62" r="5" fill="#ff9bb0" opacity=".45"/>
+            <path d="M54 66 Q60 71 66 66" fill="none" stroke="#b65a4a" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="96" cy="98" r="15" fill="#1c2340"/><circle cx="91" cy="93" r="5" fill="#7b8bb4" opacity=".8"/><circle cx="96" cy="98" r="15" fill="none" stroke="#fff" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="ph-info">
+          <div class="ph-name">弈墨 <span class="ttag">👑 金曜棋圣</span></div>
+          <div class="ph-tags"><span class="t1">✨ 个性装扮</span><span class="t2">✎ 修改头像昵称</span></div>
+          <div class="ph-sub"><span>🪙 <b>1.28万</b></span><span>🏅 棋力 2,698</span><span>🎖️ 认证 九段</span></div>
+        </div>
+        <div class="ph-right">
+          <div class="ph-days">游戏天数：<b>293</b> 天</div>
+          <div class="like-badge"><span class="hand">👍</span>5</div>
+          <button class="sheet-close">✕</button>
+        </div>
+      </div>
+
+      <div class="p-body">
+        <div class="rank-card">
+          <div class="halo"></div>
+          <div class="rank-emblem">
+            <svg viewBox="0 0 240 240" aria-label="段位勋章">
+              <defs>
+                <linearGradient id="goldE" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffbe0"/><stop offset=".3" stop-color="#ffe176"/><stop offset=".68" stop-color="#ffb52e"/><stop offset="1" stop-color="#d8780a"/></linearGradient>
+                <linearGradient id="goldE2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffc93d"/><stop offset="1" stop-color="#e2890f"/></linearGradient>
+                <linearGradient id="blueE" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7fdcff"/><stop offset=".5" stop-color="#3f78ff"/><stop offset="1" stop-color="#2438a8"/></linearGradient>
+                <radialGradient id="gemE" cx="35%" cy="28%" r="80%"><stop stop-color="#fff"/><stop offset=".35" stop-color="#8fe6ff"/><stop offset="1" stop-color="#2a6be8"/></radialGradient>
+                <radialGradient id="coreE" cx="40%" cy="30%" r="80%"><stop stop-color="#ffe6a8"/><stop offset=".55" stop-color="#ff9f2a"/><stop offset="1" stop-color="#c85a08"/></radialGradient>
+                <filter id="shadowE" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#1a2a7a" flood-opacity=".38"/></filter>
+              </defs>
+              <g filter="url(#shadowE)">
+                <!-- 翅膀 -->
+                <path d="M118 108 Q70 82 28 96 Q52 104 60 122 Q40 124 26 140 Q56 136 74 150 Q72 162 82 176 Q102 160 120 166 Z" fill="#eaf6ff" stroke="#fff" stroke-width="3"/>
+                <path d="M122 108 Q170 82 212 96 Q188 104 180 122 Q200 124 214 140 Q184 136 166 150 Q168 162 158 176 Q138 160 120 166 Z" fill="#eaf6ff" stroke="#fff" stroke-width="3"/>
+                <path d="M108 122 Q76 108 52 116 M104 140 Q76 138 58 150 M102 156 Q84 158 74 168" fill="none" stroke="#9cc9ff" stroke-width="3" stroke-linecap="round"/>
+                <path d="M132 122 Q164 108 188 116 M136 140 Q164 138 182 150 M138 156 Q156 158 166 168" fill="none" stroke="#9cc9ff" stroke-width="3" stroke-linecap="round"/>
+                <!-- 盾牌 -->
+                <path d="M120 40 L206 72 L194 152 L120 218 L46 152 L34 72 Z" fill="url(#goldE)" stroke="#fffbe6" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M120 58 L188 84 L178 146 L120 200 L62 146 L52 84 Z" fill="url(#blueE)" stroke="#fff4c4" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M120 58 L120 200 L178 146 L188 84 Z" fill="#1634a8" opacity=".28"/>
+                <path d="M120 74 L170 93 L163 140 L120 178 L77 140 L70 93 Z" fill="none" stroke="#bfe8ff" stroke-width="2" opacity=".7"/>
+                <!-- 皇冠 -->
+                <path d="M64 96 L50 46 L82 68 L120 30 L158 68 L190 46 L176 96 Z" fill="url(#goldE2)" stroke="#fffbe6" stroke-width="4.5" stroke-linejoin="round"/>
+                <path d="M70 84 L120 70 L170 84 L166 98 L120 86 L74 98 Z" fill="#fff2a8" opacity=".85"/>
+                <circle cx="50" cy="44" r="9" fill="url(#coreE)" stroke="#fffbe6" stroke-width="3"/>
+                <circle cx="120" cy="28" r="11" fill="url(#coreE)" stroke="#fffbe6" stroke-width="3"/>
+                <circle cx="190" cy="44" r="9" fill="url(#coreE)" stroke="#fffbe6" stroke-width="3"/>
+                <!-- 中心宝石 -->
+                <polygon points="120,102 142,124 120,158 98,124" fill="url(#gemE)" stroke="#fffbe6" stroke-width="3.5" stroke-linejoin="round"/>
+                <polygon points="120,102 142,124 120,124 98,124" fill="#fff" opacity=".35"/>
+                <circle cx="120" cy="124" r="6" fill="#fff" opacity=".55"/>
+                <!-- 星星 -->
+                <path d="M120 186 l4.2 9 9.8 1.2 -7.2 6.8 1.8 9.8 -8.6 -4.8 -8.6 4.8 1.8 -9.8 -7.2 -6.8 9.8 -1.2 Z" fill="#fff2a8" stroke="#ffcf4c" stroke-width="2"/>
+              </g>
+              <text x="26" y="70" font-size="20" fill="#fff" opacity=".9">✦</text>
+              <text x="198" y="54" font-size="16" fill="#fff" opacity=".85">✧</text>
+              <text x="204" y="186" font-size="18" fill="#fff6c4" opacity=".9">✦</text>
+            </svg>
+          </div>
+          <div class="rank-name">
+            <h3>棋圣 · 九段</h3>
+            <div class="pts">👑 126 / 200 星</div>
+            <div class="rank-prog"><i></i></div>
+          </div>
+          <button class="rank-share">📤</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card"><span class="sico">🌐</span><div class="smeta"><small>全球排名</small><b>#1,286 <em>Top 2%</em></b></div></div>
+          <div class="stat-card"><span class="sico">📈</span><div class="smeta"><small>总胜率</small><b>48.7%</b></div></div>
+          <div class="stat-card"><span class="sico">🎯</span><div class="smeta"><small>总局数</small><b>3,185 局</b></div></div>
+          <div class="stat-card"><span class="sico">🔥</span><div class="smeta"><small>最高连胜</small><b>11 场</b></div></div>
+          <div class="stat-card gold"><span class="sico">⭐</span><div class="smeta"><small>征服星数</small><b>156 / 180</b></div></div>
+          <div class="stat-card gold"><span class="sico">🪙</span><div class="smeta"><small>累计金币</small><b>5.59 万</b></div></div>
+          <div class="stat-card wide"><span class="sico">🏅</span><div class="smeta"><small>最高段位 · 当前认证</small><b>棋圣 · 九段 <em>认证有效</em></b></div></div>
+        </div>
+      </div>
+
+      <div class="p-lower">
+        <div class="lower-panel">
+          <h4>荣誉展柜 <span>已解锁 12 枚</span></h4>
+          <div class="medal-row">
+            <div class="mini-medal"><span class="mico">🏆</span><b>初登棋场</b></div>
+            <div class="mini-medal"><span class="mico">👑</span><b>完美一局</b></div>
+            <div class="mini-medal"><span class="mico">🌟</span><b>摘星者</b></div>
+            <div class="mini-medal blue"><span class="mico">🤝</span><b>棋逢三友</b></div>
+            <div class="mini-medal blue"><span class="mico">🎖️</span><b>竹林征服者</b></div>
+            <div class="mini-medal"><span class="mico">🔥</span><b>连胜大师</b></div>
+          </div>
+        </div>
+        <div class="lower-panel">
+          <h4>最近战绩 <span>近 20 局 · 胜率 60%</span></h4>
+          <div class="record-row"><span class="res-tag win">胜</span><span class="rr-main"><b>AI · 苍岚</b> 九段 · 经典竞技</span><span class="rr-score">7 : 5</span><span class="rr-delta up">+16</span><small>2 小时前</small></div>
+          <div class="record-row"><span class="res-tag lose">负</span><span class="rr-main"><b>AI · 星野</b> 八段 · 闪电对决</span><span class="rr-score">4 : 6</span><span class="rr-delta down">-12</span><small>昨天</small></div>
+          <div class="record-row"><span class="res-tag win">胜</span><span class="rr-main"><b>AI · 墨白</b> 九段 · 死活挑战</span><span class="rr-score">10 : 0</span><span class="rr-delta up">+21</span><small>昨天</small></div>
+          <div class="record-row"><span class="res-tag win">胜</span><span class="rr-main"><b>AI · 青禾</b> 七段 · 经典竞技</span><span class="rr-score">8 : 6</span><span class="rr-delta up">+13</span><small>2 天前</small></div>
+        </div>
+      </div>
+
+      <div class="p-foot">
+        <span>游戏账号：2994671963</span>
+        <button>复制</button>
+        <span class="spacer"></span>
+        <span class="star-tag">信誉分 100</span>
+        <span>🎖️ 称号：金曜棋圣</span>
+        <span>📅 加入第 293 天</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const only = params.get("only");
+  if (only === "lobby" || only === "profile") document.body.classList.add("only-" + only);
+  document.querySelectorAll(".toolbar button").forEach(b => {
+    b.addEventListener("click", () => {
+      document.body.classList.remove("only-lobby", "only-profile");
+      if (b.dataset.screen !== "both") document.body.classList.add("only-" + b.dataset.screen);
+      document.querySelectorAll(".toolbar button").forEach(x => x.classList.toggle("on", x === b));
+    });
+  });
+</script>
+</body>
+</html>

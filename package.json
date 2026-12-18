@@ -16,8 +16,12 @@
   "dependencies": {
     "@capacitor-community/sqlite": "^7.0.3",
     "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.4.0",
+    "@capacitor/haptics": "^7.0.5",
     "@capacitor/ios": "^7.4.0",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6",
     "hono": "^4.9.0",
     "lucide-react": "^0.540.0",
     "pixi.js": "^8.10.0",
